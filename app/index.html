@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ZAHU DJ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="logo"><span class="z">ZAHU</span><span class="dj">DJ</span></div>
+  <div id="clock">00:00:00</div>
+  <div class="mode" id="modeSw">
+    <button data-mode="music">♫ Música</button>
+    <button data-mode="video">▶ Vídeo</button>
+  </div>
+  <canvas id="topVU" width="160" height="16" title="Nivel master"></canvas>
+  <div class="sp"></div>
+  <div id="outName" title="Salida de audio (cámbiala en Ajustes)">🔊 Salida: predeterminada</div>
+  <button id="btnRec" class="rec" title="Grabar la mezcla">● REC</button>
+  <button id="btnSettings">⚙ Ajustes</button>
+  <button id="btnFull" title="Pantalla completa">⛶</button>
+</header>
+
+<main id="stage">
+  <div id="deckAHost"></div>
+  <section id="center">
+    <div class="sbar">
+      <span class="stitle" id="nowTitle">ZAHU DJ</span>
+      <label class="chk" title="Mostrar letras tipo karaoke"><input type="checkbox" id="lyrOn"> Karaoke</label>
+      <button id="btnDetach" title="Abrir el vídeo en otra ventana (para otra pantalla)">⧉ Desacoplar</button>
+    </div>
+    <div id="screenWrap">
+      <canvas id="screen"></canvas>
+      <div id="detachedMsg">Vídeo en pantalla externa · doble clic allí = pantalla completa · <button id="btnDock">Acoplar</button></div>
+    </div>
+    <div id="mixer">
+      <div class="mvu"><canvas id="masterVU" width="26" height="90"></canvas><span>MASTER</span></div>
+      <div class="xfbox">
+        <div class="xlab"><b class="a">A</b><span id="amState">AUTOMIX OFF</span><b class="b">B</b></div>
+        <input type="range" id="xf" min="0" max="1" step="0.001" value="0">
+        <div class="xbtns">
+          <button id="xfA">◀ A</button><button id="xfMid">‖</button><button id="xfB">B ▶</button>
+          <select id="xfCurve" title="Curva del crossfader">
+            <option value="smooth">Curva suave</option>
+            <option value="sharp">Curva corte</option>
+          </select>
+        </div>
+      </div>
+      <div class="mk" id="kMaster"></div>
+      <div class="micbox">
+        <button id="btnMic" title="Activar micrófono">🎤 MIC</button>
+        <div id="kMic"></div>
+        <button id="btnTalk" title="Talkover: baja la música mientras hablas">TALK</button>
+      </div>
+    </div>
+  </section>
+  <div id="deckBHost"></div>
+</main>
+
+<section id="bottom">
+  <aside id="side">
+    <div class="sideh">
+      <button id="btnAddFolder" title="Añadir una carpeta de tu ordenador">＋ Carpeta</button>
+      <button id="btnAddFiles" title="Añadir archivos sueltos">＋ Archivos</button>
+      <button id="btnRescan" title="Volver a escanear carpetas">⟳</button>
+    </div>
+    <div id="tree"></div>
+  </aside>
+
+  <section id="lib">
+    <div class="libbar">
+      <input id="search" placeholder="🔍 Buscar título, artista o archivo…" autocomplete="off">
+      <select id="typeF"><option value="all">Todo</option><option value="audio">Música</option><option value="video">Vídeo</option></select>
+      <label>Desde <input type="date" id="dFrom"></label>
+      <label>Hasta <input type="date" id="dTo"></label>
+      <label class="chk"><input type="checkbox" id="subdirs" checked> Subcarpetas</label>
+      <span id="libCount"></span>
+    </div>
+    <div class="lhead">
+      <span data-sort="title">Título</span><span data-sort="artist">Artista</span><span data-sort="bpm">BPM</span>
+      <span data-sort="key">Tono</span><span data-sort="dur">Duración</span><span data-sort="mtime">Fecha</span><span data-sort="kind">Tipo</span><span></span>
+    </div>
+    <div id="rows"><div class="empty">Pulsa <b>＋ Carpeta</b> para añadir tu música y vídeos, o arrastra archivos aquí.</div></div>
+  </section>
+
+  <aside id="right">
+    <div class="tabs">
+      <button data-tab="pl" class="on">Lista / Automix</button>
+      <button data-tab="smp">Sampler</button>
+      <button data-tab="hist">Historial</button>
+    </div>
+    <div class="tab on" id="tab-pl">
+      <div class="plbar">
+        <select id="plSel" title="Listas guardadas"></select>
+        <button id="plNew" title="Nueva lista">＋</button>
+        <button id="plRen" title="Renombrar lista">✎</button>
+        <button id="plDup" title="Duplicar lista">⧉</button>
+        <button id="plDel" title="Borrar lista">🗑</button>
+        <button id="plM3U" title="Exportar a M3U">⇩</button>
+      </div>
+      <div class="ambar">
+        <button id="amOn" class="amtog" title="Mezcla automática de la lista">AUTO</button>
+        <select id="amType" title="Tipo de transición">
+          <option value="fade">Fundido</option>
+          <option value="filter">Filtro</option>
+          <option value="bass">Cambio de graves</option>
+          <option value="echo">Eco de salida</option>
+          <option value="dip">Bajar y subir</option>
+          <option value="cut">Corte seco</option>
+        </select>
+        <input type="range" id="amDur" min="1" max="20" step="0.5" title="Duración de la transición">
+        <span id="amDurV">8 s</span>
+        <label class="chk" title="Iguala el BPM de la canción entrante"><input type="checkbox" id="amMatch"> BPM</label>
+      </div>
+      <div class="pltr">
+        <button id="plPrev" title="Anterior">⏮</button>
+        <button id="plPlay" title="Reproducir / Pausa">▶ ❚❚</button>
+        <button id="plNext" title="Mezclar ya con la siguiente">⏭ Siguiente</button>
+        <button id="plShuf" title="Mezclar al azar las pendientes">🔀</button>
+        <button id="plReset" title="Quitar marcas de reproducidas">↺</button>
+        <button id="plClear" title="Vaciar la lista">✕</button>
+      </div>
+      <div class="pltot" id="plTot"></div>
+      <div id="plItems"></div>
+    </div>
+    <div class="tab" id="tab-smp">
+      <div id="pads"></div>
+      <div class="smpbar"><div id="kSmp"></div><span>Arrastra un audio a un pad para cambiar su sonido. Clic derecho: sonido original. Teclas F1–F8.</span></div>
+    </div>
+    <div class="tab" id="tab-hist">
+      <div class="histbar"><button id="histToPl">Crear lista con el historial</button><button id="histClear">Borrar historial</button></div>
+      <div id="hist"></div>
+    </div>
+  </aside>
+</section>
+
+<dialog id="dlgSettings">
+  <h2>Ajustes de ZAHU DJ</h2>
+  <div class="grid2">
+    <fieldset>
+      <legend>Audio</legend>
+      <label>Salida (altavoces / tarjeta)<select id="outSel"></select></label>
+      <label>Entrada (micrófono)<select id="inSel"></select></label>
+      <button id="btnDevices">Detectar dispositivos</button>
+    </fieldset>
+    <fieldset>
+      <legend>Automix y biblioteca</legend>
+      <label class="chk"><input type="checkbox" id="setTrim"> Recortar silencios al principio y al final</label>
+      <label class="chk"><input type="checkbox" id="setLoop"> Repetir la lista al terminar</label>
+      <label class="chk"><input type="checkbox" id="setRecVideo"> Grabar también el vídeo (REC)</label>
+      <label class="chk"><input type="checkbox" id="setLrc"> Guardar letras .lrc junto a la canción</label>
+    </fieldset>
+    <fieldset>
+      <legend>Inteligencia artificial (opcional)</legend>
+      <label>Comando de Python<input id="setPy"></label>
+      <label>Modelo de letras (Whisper)<select id="setWModel">
+        <option value="tiny">tiny (muy rápido)</option><option value="base">base</option>
+        <option value="small">small (recomendado)</option><option value="medium">medium (más preciso)</option>
+      </select></label>
+      <label>Idioma de las letras<select id="setWLang">
+        <option value="">Automático</option><option value="es">Español</option><option value="en">Inglés</option>
+        <option value="fr">Francés</option><option value="it">Italiano</option><option value="pt">Portugués</option><option value="ja">Japonés</option>
+      </select></label>
+      <button id="btnAiCheck">Comprobar IA</button> <span id="aiStatus" class="dim"></span>
+    </fieldset>
+    <fieldset>
+      <legend>Atajos de teclado</legend>
+      <div class="keys">
+        <span><kbd>Espacio</kbd> Play/pausa automix</span>
+        <span><kbd>Z</kbd>/<kbd>M</kbd> Play A / B</span>
+        <span><kbd>X</kbd>/<kbd>N</kbd> CUE A / B</span>
+        <span><kbd>1</kbd>–<kbd>4</kbd> Hotcues A</span>
+        <span><kbd>7</kbd>–<kbd>0</kbd> Hotcues B</span>
+        <span><kbd>←</kbd>/<kbd>→</kbd> Crossfader</span>
+        <span><kbd>Ctrl</kbd>+<kbd>F</kbd> Buscar</span>
+        <span><kbd>Intro</kbd> Añadir selección a la lista</span>
+        <span><kbd>F1</kbd>–<kbd>F8</kbd> Sampler</span>
+      </div>
+    </fieldset>
+  </div>
+  <div class="dlgfoot"><button id="setClose" class="primary">Cerrar</button></div>
+</dialog>
+
+<dialog id="dlgLyrics">
+  <h2>Escribir y sincronizar letra — Plato <span id="lyDeck">A</span></h2>
+  <p class="dim">Pega la letra (una línea por frase). Pulsa <b>Empezar</b> y, mientras suena, pulsa <kbd>Espacio</kbd> o <b>Marcar</b> justo cuando empiece cada línea.</p>
+  <textarea id="lyText" rows="10" placeholder="Pega aquí la letra…"></textarea>
+  <div class="lyNext">Siguiente: <b id="lyNextLine">—</b> <span id="lyCount" class="dim"></span></div>
+  <div class="dlgfoot">
+    <button id="lyStart">▶ Empezar</button><button id="lyMark" class="primary">Marcar (Espacio)</button><button id="lyUndo">Deshacer</button>
+    <span class="sp"></span><button id="lySave" class="primary">Guardar</button><button id="lyCancel">Cancelar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgAsk">
+  <h2 id="askTitle">Nombre</h2>
+  <input id="askInput">
+  <div class="dlgfoot"><button id="askOk" class="primary">Aceptar</button><button id="askCancel">Cancelar</button></div>
+</dialog>
+
+<div id="menu" class="menu"></div>
+<div id="toasts"></div>
+<div id="vidHolder"></div>
+<input type="file" id="fileIn" multiple accept="audio/*,video/*,.mkv,.flac" hidden>
+<input type="file" id="dirIn" webkitdirectory multiple hidden>
+<input type="file" id="lrcIn" accept=".lrc,.txt" hidden>
+<script src="app.js"></script>
+</body>
+</html>
