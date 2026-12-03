@@ -53,14 +53,23 @@ Hay dos funciones que usan modelos de IA gratuitos que funcionan **en tu ordenad
 - **✂ IA** (Demucs) separa la canción en voz, batería, bajo y resto de instrumentos. Además, ZAHU DJ divide la voz en *voz principal* y *coros*.
 - **LETRA → Transcribir con IA** (Whisper) saca la letra con el tiempo de cada palabra y la guarda como `.lrc` junto a la canción.
 
-Instalación (una sola vez):
-1. Instala **Python 3.10 o superior** desde https://python.org (en Windows marca la casilla «Add Python to PATH»).
-2. Instala **ffmpeg**: en Windows con `winget install ffmpeg` y en Mac con `brew install ffmpeg`.
-3. Abre una terminal y ejecuta:
+Instalación en **Windows** (una sola vez):
+1. Instala **Python 3.10 o superior** desde https://python.org y marca «Add Python to PATH».
+2. Instala **ffmpeg** con `winget install ffmpeg`.
+3. Abre una terminal y ejecuta: `pip install demucs openai-whisper`
+4. En ZAHU DJ, ve a **⚙ Ajustes → Comprobar IA**. El comando de Python es `python`.
+
+Instalación en **Mac** (una sola vez, en la app Terminal):
+1. Instala Homebrew (si no lo tienes):
+   `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
+2. Instala Python y ffmpeg: `brew install python@3.11 ffmpeg`
+3. Crea un entorno propio para la IA e instálala dentro:
    ```
-   pip install demucs openai-whisper
+   /opt/homebrew/bin/python3.11 -m venv ~/zahu-ia
+   ~/zahu-ia/bin/pip install demucs openai-whisper
    ```
-4. En ZAHU DJ, ve a **⚙ Ajustes → Comprobar IA** y comprueba que todo sale en ✅. En Mac el comando suele ser `python3`.
+   (En un Mac Intel cambia `/opt/homebrew` por `/usr/local`.)
+4. En ZAHU DJ, ve a **⚙ Ajustes**, pon como comando de Python `~/zahu-ia/bin/python` y pulsa **Comprobar IA**.
 
 Tiempos orientativos: separar una canción tarda entre 1 y 3 minutos con procesador (mucho menos con una tarjeta gráfica NVIDIA). La primera vez se descargan los modelos. Las pistas separadas se guardan en caché, así que la segunda vez es instantáneo.
 

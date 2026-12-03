@@ -6,6 +6,13 @@ const fsp = fs.promises;
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { Readable } = require('stream');
+const os = require('os');
+
+// En Mac, las apps abiertas desde el Finder no ven Homebrew: lo añadimos al PATH
+if (process.platform === 'darwin') {
+  process.env.PATH = ['/opt/homebrew/bin', '/usr/local/bin', process.env.PATH || '/usr/bin:/bin'].join(':');
+}
+const expandHome = (p) => (p && p.startsWith('~')) ? path.join(os.homedir(), p.slice(1)) : p;
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -95,7 +102,7 @@ function runPy(cmd, args, job, onLine) {
   return new Promise((resolve, reject) => {
     let pr;
     try {
-      pr = spawn(cmd, args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+      pr = spawn(expandHome(cmd), args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
     } catch (e) { reject(e); return; }
     if (job) jobs.set(job, pr);
     let log = '';
