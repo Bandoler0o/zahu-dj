@@ -8,7 +8,7 @@
 </head>
 <body>
 <header id="top">
-  <div class="logo"><span class="z">ZAHU</span><span class="dj">DJ</span></div>
+  <div class="logo"><svg viewBox="0 0 32 32" class="lg"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width=".8"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/><path d="M26 4 L19 19" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="z">ZAHU</span><span class="dj">DJ</span></div>
   <div id="clock">00:00:00</div>
   <div class="mode" id="modeSw">
     <button data-mode="music">♫ Música</button>
@@ -27,11 +27,14 @@
   <section id="center">
     <div class="sbar">
       <span class="stitle" id="nowTitle">ZAHU DJ</span>
-      <label class="chk" title="Mostrar letras tipo karaoke"><input type="checkbox" id="lyrOn"> Karaoke</label>
-      <button id="btnDetach" title="Abrir el vídeo en otra ventana (para otra pantalla)">⧉ Desacoplar</button>
+      <select id="keySel" title="Tono: libre, igual al otro plato o todas las canciones en el mismo tono"></select>
+      <select id="fitSel" title="Cómo se ajusta el vídeo a la pantalla"><option value="cover">⛶ Rellenar pantalla</option><option value="contain">▭ Vídeo completo</option></select>
+      <label class="chk" title="Mostrar letras tipo karaoke"><input type="checkbox" id="lyrOn"> <span class="lbl">Karaoke</span>🎤</label>
+      <button id="btnMsg" title="Escribir un texto y mostrarlo en pantalla">💬<span class="lbl"> Texto</span></button>
+      <button id="btnDetach" title="Abrir el vídeo en otra ventana (para otra pantalla)">⧉<span class="lbl"> Desacoplar</span></button>
     </div>
     <div id="screenWrap">
-      <canvas id="screen"></canvas>
+      <canvas id="screen"></canvas><canvas id="fg"></canvas>
       <div id="detachedMsg">Vídeo en pantalla externa · doble clic allí = pantalla completa · <button id="btnDock">Acoplar</button></div>
     </div>
     <div id="mixer">
@@ -54,6 +57,12 @@
         <button id="btnTalk" title="Talkover: baja la música mientras hablas">TALK</button>
       </div>
     </div>
+    <div id="mixer2">
+      <div class="meq"><div id="kMLo"></div><div id="kMMid"></div><div id="kMHi"></div></div>
+      <label class="msel">MASTERIZACIÓN<select id="mastSel" title="Procesado final tipo estudio: compresión multibanda, cola, ecualización, excitador y amplitud estéreo">
+        <option value="off">Apagada</option><option value="natural">Natural</option><option value="club">Club / Fiesta</option><option value="radio">Radio (fuerte)</option></select></label>
+      <div class="lvbox"><button id="btnLevel" title="Iguala el volumen entre canciones y lo mantiene estable durante toda la canción (normalización + compresor + limitador + control automático del master)">🔊 VOLUMEN IGUAL</button><span id="agcVal">Master 0.0 dB</span></div>
+    </div>
   </section>
   <div id="deckBHost"></div>
 </main>
@@ -75,6 +84,7 @@
       <label>Desde <input type="date" id="dFrom"></label>
       <label>Hasta <input type="date" id="dTo"></label>
       <label class="chk"><input type="checkbox" id="subdirs" checked> Subcarpetas</label>
+      <button id="btnAnalyze" title="Detecta BPM, tono, volumen y carátula de los archivos seleccionados (o de todos los de la lista)">⚡ Analizar</button>
       <span id="libCount"></span>
     </div>
     <div class="lhead">
@@ -142,7 +152,13 @@
       <legend>Audio</legend>
       <label>Salida (altavoces / tarjeta)<select id="outSel"></select></label>
       <label>Entrada (micrófono)<select id="inSel"></select></label>
+      <label>Auriculares (escucha previa)<select id="cueSel"></select></label>
       <button id="btnDevices">Detectar dispositivos</button>
+    </fieldset>
+    <fieldset>
+      <legend>Luces de los platos</legend>
+      <label class="chk"><input type="checkbox" id="setLight"> Encender las luces</label>
+      <div class="colors"><label>Plato A<input type="color" id="colA"></label><label>Plato B<input type="color" id="colB"></label></div>
     </fieldset>
     <fieldset>
       <legend>Automix y biblioteca</legend>
@@ -162,7 +178,8 @@
         <option value="">Automático</option><option value="es">Español</option><option value="en">Inglés</option>
         <option value="fr">Francés</option><option value="it">Italiano</option><option value="pt">Portugués</option><option value="ja">Japonés</option>
       </select></label>
-      <button id="btnAiCheck">Comprobar IA</button> <span id="aiStatus" class="dim"></span>
+      <div><button id="btnAiCheck">Comprobar IA</button> <button id="btnAiInstall" title="Crea una carpeta propia (zahu-ia) e instala Demucs y Whisper. Necesita Python y ffmpeg.">⬇ Instalar IA</button></div>
+      <span id="aiStatus" class="dim"></span>
     </fieldset>
     <fieldset>
       <legend>Atajos de teclado</legend>
@@ -199,9 +216,34 @@
   <div class="dlgfoot"><button id="askOk" class="primary">Aceptar</button><button id="askCancel">Cancelar</button></div>
 </dialog>
 
+<dialog id="dlgCue">
+  <h2>Inicio y final — <span id="cueName"></span></h2>
+  <canvas id="cueWave"></canvas>
+  <div class="cuerow">
+    <label>Inicio <input id="cueIn" size="9"></label><button id="cuePlayIn">▶ Escuchar inicio</button>
+    <label>Final <input id="cueOut" size="9"></label><button id="cuePlayOut">▶ Escuchar final</button>
+    <button id="cueStop">■</button><span id="cueLen" class="dim"></span>
+  </div>
+  <p class="dim">Arrastra la línea verde (inicio) o la roja (final) con el ratón. Haz clic en la onda para escuchar desde ahí (por los auriculares si los eliges en Ajustes).</p>
+  <div class="dlgfoot"><button id="cueAuto">Recortar silencios</button><button id="cueClear">Canción completa</button><span class="sp"></span><button id="cueSave" class="primary">Guardar</button><button id="cueCancel">Cancelar</button></div>
+</dialog>
+
+<dialog id="dlgMsg">
+  <h2>Texto en pantalla</h2>
+  <textarea id="msgText" rows="3" placeholder="Escribe aquí: «¡Feliz cumpleaños, María!», «Última canción»…"></textarea>
+  <div class="msggrid">
+    <label>Mostrar en<select id="msgTarget"><option value="both">Las dos pantallas</option><option value="main">Solo esta pantalla</option><option value="out">Solo la pantalla externa</option></select></label>
+    <label>Posición<select id="msgPos"><option value="top">Arriba</option><option value="middle">Centro</option><option value="bottom">Abajo</option></select></label>
+    <label>Tamaño<input type="range" id="msgSize" min="3" max="18" step="0.5"></label>
+    <label>Color<input type="color" id="msgColor"></label>
+    <label class="chk"><input type="checkbox" id="msgScroll"> Desplazar (marquesina)</label>
+    <label class="chk"><input type="checkbox" id="msgBox"> Franja oscura detrás</label>
+  </div>
+  <div class="dlgfoot"><button id="msgShow" class="primary">Mostrar</button><button id="msgHide">Ocultar</button><span class="sp"></span><button id="msgClose">Cerrar</button></div>
+</dialog>
+
 <div id="menu" class="menu"></div>
 <div id="toasts"></div>
-<div id="vidHolder"></div>
 <input type="file" id="fileIn" multiple accept="audio/*,video/*,.mkv,.flac" hidden>
 <input type="file" id="dirIn" webkitdirectory multiple hidden>
 <input type="file" id="lrcIn" accept=".lrc,.txt" hidden>
