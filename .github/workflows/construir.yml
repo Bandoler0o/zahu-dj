@@ -1,9 +1,17 @@
 name: Construir ZAHU DJ (Windows y Mac)
 
+# - Cada cambio en main: compila y deja los archivos en Actions (para probar).
+# - Al publicar una Release (p. ej. v1.0.1): compila y adjunta el .exe y el .dmg
+#   a la Release, con enlace público de descarga.
 on:
   push:
     branches: [ main ]
+  release:
+    types: [ published ]
   workflow_dispatch: {}
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -16,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm install
       - name: Construir Windows
         if: matrix.os == 'windows-latest'
@@ -30,5 +38,12 @@ jobs:
         with:
           name: ZAHU-DJ-${{ matrix.os == 'windows-latest' && 'Windows' || 'Mac' }}
           path: |
+            dist/*.exe
+            dist/*.dmg
+      - name: Adjuntar a la Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
             dist/*.exe
             dist/*.dmg
