@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcf4a"/><stop offset="1" stop-color="#ff6a1a"/></linearGradient>
+<radialGradient id="v" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#1c1c1c"/><stop offset="1" stop-color="#050505"/></radialGradient>
+</defs>
+<rect x="40" y="40" width="944" height="944" rx="210" fill="#0d0f13"/>
+<circle cx="512" cy="512" r="380" fill="url(#v)"/>
+<g fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="4">
+<circle cx="512" cy="512" r="330"/><circle cx="512" cy="512" r="290"/><circle cx="512" cy="512" r="250"/><circle cx="512" cy="512" r="210"/></g>
+<circle cx="512" cy="512" r="150" fill="url(#g)"/>
+<text x="512" y="565" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="150" text-anchor="middle" fill="#111">Z</text>
+<circle cx="512" cy="512" r="14" fill="#ddd"/>
+<path d="M820 170 L700 560" stroke="#d0d4da" stroke-width="26" stroke-linecap="round"/>
+<circle cx="820" cy="170" r="48" fill="#2a2f37"/><rect x="668" y="540" width="70" height="90" rx="10" fill="#e8ebef" transform="rotate(18 703 585)"/>
+</svg>
