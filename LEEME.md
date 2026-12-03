@@ -1,6 +1,20 @@
-# ZAHU DJ 1.0
+# ZAHU DJ 1.1
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
+
+## Novedades de la 1.1
+- **Tono:** perilla de −10 a +10 semitonos que muestra la nota resultante, botón **♪=** para igualar el tono al otro plato y selector **🎼** para poner todas las canciones en el mismo tono (o igual al otro plato).
+- **🔊 Volumen igual:** iguala el volumen entre canciones (análisis de sonoridad) y lo mantiene estable durante toda la canción, con compresor y limitador por plato y control automático lento del master.
+- **Master:** perillas de graves, medios y agudos, y **masterización** con tres modos (Natural, Club/Fiesta y Radio). Usa compresión multibanda, compresor de cola, ecualización de tono, excitador de brillo y amplitud estéreo, más un limitador final.
+- **Platos:** brazo en S con codo, contrapeso y cápsula, luz de color a elegir (Ajustes → Luces) y la **carátula** del archivo girando en el disco. La carátula sale del MP3, FLAC o M4A, o de un `cover.jpg`/`folder.jpg` de la carpeta. En los vídeos se ve la propia imagen.
+- **Ondas en color:** graves en rojo, medios en verde y agudos en azul, con picos máximos y mínimos y marcas rojas donde el audio satura. El inicio (verde) y el final (rojo) se **arrastran con el ratón**. Con doble clic en la onda, o con ✎ en la lista o la biblioteca, se abre un editor grande con escucha previa.
+- **Vídeo más fluido** (capas nativas por hardware), modo **Rellenar pantalla / Vídeo completo** y ventana externa más ligera.
+- **💬 Texto en pantalla:** se elige en qué pantalla aparece, la posición, el tamaño, el color y si se desplaza como una marquesina.
+- **Separador de voz sin IA mejorado:** ahora trabaja por frecuencias y quita la voz principal centrada. Para separar la batería, el bajo y los instrumentos con calidad profesional, usa **✂ IA** (Ajustes → ⬇ Instalar IA).
+- **Biblioteca:** muestra todos los archivos de la carpeta sin límite. El botón **⚡ Analizar** detecta BPM, tono, volumen, título y artista. El botón **🎧** hace escucha previa por los auriculares (elígelos en Ajustes).
+- **Historial por sesiones:** cada vez que abres ZAHU DJ se crea una sesión hasta que la cierras. Se puede convertir en lista o exportar a Excel (CSV).
+- **Listas:** muestran a la vista el total de canciones y la duración total y la restante.
+- **Vúmetros estéreo** (izquierdo y derecho) en cada plato, logo nuevo y un aspecto más realista.
 
 ---
 
@@ -58,6 +72,8 @@ Instalación en **Windows** (una sola vez):
 2. Instala **ffmpeg** con `winget install ffmpeg`.
 3. Abre una terminal y ejecuta: `pip install demucs openai-whisper`
 4. En ZAHU DJ, ve a **⚙ Ajustes → Comprobar IA**. El comando de Python es `python`.
+
+**Atajo:** con Python y ffmpeg ya instalados, pulsa **⚙ Ajustes → ⬇ Instalar IA** y ZAHU DJ crea la carpeta `zahu-ia` e instala todo solo.
 
 Instalación en **Mac** (una sola vez, en la app Terminal):
 1. Instala Homebrew (si no lo tienes):

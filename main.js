@@ -195,6 +195,21 @@ function setupIpc() {
     return JSON.parse(await fsp.readFile(jf, 'utf8'));
   });
 
+  // Instala la IA en un entorno propio (~/zahu-ia) para no tocar el Python del sistema
+  ipcMain.handle('ai-install', async (e, py, job) => {
+    const venv = path.join(os.homedir(), 'zahu-ia');
+    const vpy = process.platform === 'win32' ? path.join(venv, 'Scripts', 'python.exe') : path.join(venv, 'bin', 'python');
+    const send = (pct, msg) => e.sender.send('ai-progress', { job, pct, msg });
+    let base = py && !py.includes('zahu-ia') ? py : (process.platform === 'win32' ? 'python' : 'python3');
+    if (process.platform === 'darwin') for (const c of ['/opt/homebrew/bin/python3.12', '/opt/homebrew/bin/python3.11', '/usr/local/bin/python3.12', '/usr/local/bin/python3.11']) if (fs.existsSync(c)) { base = c; break; }
+    if (!fs.existsSync(vpy)) { send(2, 'Creando el entorno zahu-ia…'); await runPy(base, ['-m', 'venv', venv], job); }
+    send(5, 'Actualizando pip…'); await runPy(vpy, ['-m', 'pip', 'install', '--upgrade', 'pip'], job);
+    let n = 5;
+    await runPy(vpy, ['-m', 'pip', 'install', 'demucs', 'openai-whisper', 'soundfile'], job, l => {
+      if (/^(Collecting|Downloading|Installing)/.test(l)) { n = Math.min(97, n + 1); send(n, 'Instalando: ' + l.slice(0, 60)); }
+    });
+    return vpy;
+  });
   ipcMain.handle('ai-cancel', (_e, job) => { const p = jobs.get(job); if (p) p.kill(); return !!p; });
 }
 
