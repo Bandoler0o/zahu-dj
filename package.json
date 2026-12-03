@@ -1,0 +1,45 @@
+{
+  "name": "zahu-dj",
+  "productName": "ZAHU DJ",
+  "version": "1.0.0",
+  "description": "ZAHU DJ — mezcla de música y vídeo con automix, karaoke y separación de pistas",
+  "main": "main.js",
+  "author": "Sergio García Márquez",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win --publish never",
+    "build:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^37.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "es.zahu.dj",
+    "productName": "ZAHU DJ",
+    "files": ["main.js", "preload.js", "app/**/*", "build/icon.png"],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": [ { "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] } ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "ZAHU DJ",
+      "artifactName": "ZAHU-DJ-Instalador-${version}.exe"
+    },
+    "portable": { "artifactName": "ZAHU-DJ-Portable-${version}.exe" },
+    "mac": {
+      "target": [ { "target": "dmg", "arch": ["arm64", "x64"] } ],
+      "category": "public.app-category.music",
+      "icon": "build/icon.png",
+      "identity": null,
+      "extendInfo": { "NSMicrophoneUsageDescription": "ZAHU DJ usa el micrófono para hablar por encima de la música." }
+    },
+    "dmg": { "artifactName": "ZAHU-DJ-${version}-${arch}.dmg" }
+  }
+}

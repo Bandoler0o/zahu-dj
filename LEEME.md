@@ -1,0 +1,76 @@
+# ZAHU DJ 1.0
+
+Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
+
+---
+
+## 1. Conseguir el ejecutable (.exe / .dmg)
+
+### Opción A — Automática con GitHub (recomendada, no instalas nada)
+1. Crea un repositorio nuevo en GitHub (puede ser privado) y sube **todo el contenido de esta carpeta**, incluida la carpeta oculta `.github`.
+2. Entra en la pestaña **Actions** del repositorio. El proceso «Construir ZAHU DJ (Windows y Mac)» se lanza solo en cada subida a `main`, o puedes lanzarlo a mano con **Run workflow**.
+3. Cuando termine (unos 5–10 min), abre la ejecución y descarga los **Artifacts**:
+   - `ZAHU-DJ-Windows` → `ZAHU-DJ-Instalador-1.0.0.exe` y `ZAHU-DJ-Portable-1.0.0.exe` (este no necesita instalación).
+   - `ZAHU-DJ-Mac` → `.dmg` para Mac con chip Apple (arm64) y para Mac Intel (x64).
+
+### Opción B — En tu propio ordenador
+1. Instala **Node.js LTS** desde https://nodejs.org
+2. **Windows:** doble clic en `Construir-Windows.bat`. El instalador aparece en la carpeta `dist`.
+   **Mac:** doble clic en `Construir-Mac.command` (si no se abre: clic derecho → Abrir).
+3. Para probarla sin crear el instalador: `Probar-sin-instalar-Windows.bat` o `npm install && npm start`.
+
+### Aviso de seguridad la primera vez
+La app no está firmada con un certificado de pago, así que el sistema avisará la primera vez que la abras:
+- **Windows (SmartScreen):** «Más información» → «Ejecutar de todas formas».
+- **Mac:** clic derecho sobre la app → **Abrir**. Si dice que está «dañada», abre Terminal y ejecuta:
+  `xattr -cr "/Applications/ZAHU DJ.app"`
+
+---
+
+## 2. Qué hace
+
+| Zona | Funciones |
+|---|---|
+| **Platos A y B** | Vinilo que gira al ritmo de la canción, con brazo y aguja que avanzan según el progreso. Si arrastras el disco, buscas dentro de la pista. Forma de onda en colores (clic para saltar). Botones CUE, ▶/❚❚, ⏮, ⏭, SYNC, expulsar y 4 hotcues. |
+| **Tempo y tono** | Fader de tempo con rangos de ±8, ±16 y ±50 %, botones ▲▼ para ajustar el ritmo al vuelo, detección automática de BPM y tonalidad (con notación Camelot). Mando TONO de −12 a +12 semitonos y 🔒 TONO para cambiar el tempo sin alterar el tono. |
+| **Ecualizador** | Mandos de GRAVES, MEDIOS y AGUDOS en porcentaje (0 % = corte total, 100 % = plano, 200 % = +12 dB), además de GANANCIA, FILTRO (paso bajo / paso alto) y ECO al ritmo. |
+| **Inicio / final** | **IN** marca dónde empieza la canción y **OUT** dónde termina, aunque el archivo sea más largo. Las marcas se guardan para la próxima vez y el automix las respeta. ⟲ las borra. También puede recortar los silencios automáticamente (en Ajustes). |
+| **Separación de pistas** | Deslizadores de Voz, Coros, Batería, Bajo e Instrumentos, más 🎤 para quitar la voz. *Sin IA* es una aproximación (centro/laterales del estéreo y bandas de frecuencia). Con **✂ IA** la separación es real (ver punto 3). |
+| **Karaoke** | Letras iluminadas palabra a palabra al ritmo de la canción, en la pantalla central y en la salida de vídeo. LETRA → transcribir con IA, cargar un `.lrc` o escribir la letra y sincronizarla pulsando Espacio. |
+| **Vídeo** | Modo **Música / Vídeo**. Los vídeos se mezclan con el crossfader. **⧉ Desacoplar** abre la salida en otra ventana: arrástrala a la otra pantalla y haz doble clic para ponerla en pantalla completa. Si el plato solo tiene audio, la salida muestra un visualizador. |
+| **Mezclador** | Crossfader con curva suave o de corte, MASTER, vúmetros, micrófono con TALK (baja la música mientras hablas) y **REC** para grabar la mezcla (solo audio o audio + vídeo). |
+| **Biblioteca** | Tus carpetas en árbol. Busca por título, artista o nombre de archivo, filtra por fechas (desde / hasta) y ordena por fecha, BPM, tono o duración. Puedes arrastrar archivos o carpetas desde el escritorio. Doble clic carga en el plato libre. |
+| **Listas** | Listas con nombre que se guardan solas: crear, renombrar, duplicar, borrar y exportar a M3U. Muestran el tiempo total y el restante en h / min / s. Las reproducidas cambian de color, la que suena se ve en verde y la siguiente en dorado. Se reordenan arrastrando y 🔀 mezcla al azar las pendientes. |
+| **Automix** | **AUTO** mezcla la lista sola de A a B con el tipo de transición elegido (Fundido, Filtro, Cambio de graves, Eco de salida, Bajar y subir, Corte seco) y la duración que marques (1–20 s). Puede igualar los BPM. ⏭ Siguiente mezcla ya y doble clic en la lista salta a esa canción. |
+| **Sampler** | 8 pads (bocina, sirena, láser…). Arrastra tu propio audio a un pad para cambiar su sonido. Teclas F1–F8. |
+| **Ajustes** | Tarjeta de sonido de salida y de entrada (micrófono), opciones del automix, IA y atajos de teclado. |
+
+---
+
+## 3. IA opcional: separación real de instrumentos y letras automáticas
+
+Hay dos funciones que usan modelos de IA gratuitos que funcionan **en tu ordenador, sin internet** (una vez descargados):
+- **✂ IA** (Demucs) separa la canción en voz, batería, bajo y resto de instrumentos. Además, ZAHU DJ divide la voz en *voz principal* y *coros*.
+- **LETRA → Transcribir con IA** (Whisper) saca la letra con el tiempo de cada palabra y la guarda como `.lrc` junto a la canción.
+
+Instalación (una sola vez):
+1. Instala **Python 3.10 o superior** desde https://python.org (en Windows marca la casilla «Add Python to PATH»).
+2. Instala **ffmpeg**: en Windows con `winget install ffmpeg` y en Mac con `brew install ffmpeg`.
+3. Abre una terminal y ejecuta:
+   ```
+   pip install demucs openai-whisper
+   ```
+4. En ZAHU DJ, ve a **⚙ Ajustes → Comprobar IA** y comprueba que todo sale en ✅. En Mac el comando suele ser `python3`.
+
+Tiempos orientativos: separar una canción tarda entre 1 y 3 minutos con procesador (mucho menos con una tarjeta gráfica NVIDIA). La primera vez se descargan los modelos. Las pistas separadas se guardan en caché, así que la segunda vez es instantáneo.
+
+---
+
+## 4. Atajos de teclado
+`Espacio` play/pausa · `Z`/`M` play A/B · `X`/`N` CUE A/B · `1-4` hotcues A · `7-0` hotcues B (Mayús + número = borrar) · `←`/`→` crossfader · `Ctrl+F` buscar · `Intro` añadir la selección a la lista · `F1-F8` sampler.
+
+## 5. Dónde se guardan tus datos
+Las listas, las marcas IN/OUT, los hotcues, el historial y las letras se guardan dentro del perfil de la app (en Windows `%APPDATA%\ZAHU DJ`, en Mac `~/Library/Application Support/ZAHU DJ`). Tus archivos de música **no se modifican**: solo se añade el `.lrc` si activas esa opción.
+
+## 6. Formatos
+Audio: MP3, WAV, FLAC, M4A/AAC, OGG/OPUS, AIFF. Vídeo: MP4 (H.264), WebM y MOV. MKV y AVI dependen del códec que lleve el archivo.
