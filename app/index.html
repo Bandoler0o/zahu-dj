@@ -34,39 +34,34 @@
       <button id="btnDetach" title="Abrir el vídeo en otra ventana (para otra pantalla)">⧉<span class="lbl"> Desacoplar</span></button>
     </div>
     <div id="screenWrap">
-      <canvas id="screen"></canvas><canvas id="fg"></canvas>
+      <canvas id="screen"></canvas><canvas id="fg"></canvas><img id="msgLogo" alt="">
       <div id="detachedMsg">Vídeo en pantalla externa · doble clic allí = pantalla completa · <button id="btnDock">Acoplar</button></div>
     </div>
     <div id="mixer">
-      <div class="mvu"><canvas id="masterVU" width="26" height="90"></canvas><span>MASTER</span></div>
-      <div class="xfbox">
-        <div class="xlab"><b class="a">A</b><span id="amState">AUTOMIX OFF</span><b class="b">B</b></div>
-        <input type="range" id="xf" min="0" max="1" step="0.001" value="0">
-        <div class="xbtns">
-          <button id="xfA">◀ A</button><button id="xfMid">‖</button><button id="xfB">B ▶</button>
-          <select id="xfCurve" title="Curva del crossfader">
-            <option value="smooth">Curva suave</option>
-            <option value="sharp">Curva corte</option>
-          </select>
-        </div>
+      <div class="strip" id="stripA"><div class="shead">A</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div><div data-k="filter"></div><div data-k="key"></div></div></div>
+      <div class="chf" id="chfA"><span class="fl">A</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal A"><canvas class="vu" width="16" height="160"></canvas></div><span class="vv">85</span></div>
+      <div class="mmaster">
+        <canvas id="needleVU" title="Vúmetros de aguja: nivel izquierdo, derecho y compresión del master"></canvas>
+        <div class="mrow"><div id="kGlobal"></div><div id="kComp"></div><div id="kLimit"></div><div id="kMaster"></div></div>
+        <div class="mrow"><div id="kMLo"></div><div id="kMMid"></div><div id="kMHi"></div><div id="kMic"></div></div>
       </div>
-      <div class="mk" id="kMaster"></div>
-      <div class="micbox">
-        <button id="btnMic" title="Activar micrófono">🎤 MIC</button>
-        <div id="kMic"></div>
-        <button id="btnTalk" title="Talkover: baja la música mientras hablas">TALK</button>
-      </div>
+      <div class="chf" id="chfB"><span class="fl">B</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal B"><canvas class="vu" width="16" height="160"></canvas></div><span class="vv">85</span></div>
+      <div class="strip" id="stripB"><div class="shead">B</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div><div data-k="filter"></div><div data-k="key"></div></div></div>
     </div>
-    <div id="mixer2">
-      <div class="meq"><div id="kMLo"></div><div id="kMMid"></div><div id="kMHi"></div></div>
-      <label class="msel">MASTERIZACIÓN<select id="mastSel" title="Procesado final tipo estudio: compresión multibanda, cola, ecualización, excitador y amplitud estéreo">
-        <option value="off">Apagada</option><option value="natural">Natural</option><option value="club">Club / Fiesta</option><option value="radio">Radio (fuerte)</option></select></label>
-      <div class="lvbox"><button id="btnLevel" title="Iguala el volumen entre canciones y lo mantiene estable durante toda la canción (normalización + compresor + limitador + control automático del master)">🔊 VOLUMEN IGUAL</button><span id="agcVal">Master 0.0 dB</span></div>
+    <div id="xrow">
+      <div class="xline"><button id="xfA" title="Todo al plato A">A</button><div class="xfwrap"><input type="range" id="xf" min="0" max="1" step="0.001" value="0" title="Crossfader · doble clic = centro"></div><button id="xfB" title="Todo al plato B">B</button>
+        <button id="xfMid" title="Crossfader al centro">‖</button><select id="xfCurve" title="Curva del crossfader"><option value="smooth">Curva suave</option><option value="sharp">Curva corte</option></select></div>
+      <div class="xline"><span id="amState">AUTOMIX OFF</span>
+        <select id="mastSel" title="Masterización: compresión multibanda, cola, ecualización, excitador y amplitud estéreo"><option value="off">🎚 Master: sin procesar</option><option value="natural">🎚 Master: natural</option><option value="club">🎚 Master: club</option><option value="radio">🎚 Master: radio</option></select>
+        <button id="btnLevel" title="Iguala el volumen entre canciones y lo mantiene estable (normalización + compresor + limitador + control automático)">🔊 VOL. IGUAL</button><span id="agcVal"></span>
+        <button id="btnPlug" title="Plugins de sonido del master">🎛 Plugins</button>
+        <button id="btnMic" title="Activar micrófono">🎤</button><button id="btnTalk" title="Talkover: baja la música mientras hablas">TALK</button></div>
     </div>
   </section>
   <div id="deckBHost"></div>
 </main>
 
+<div id="split" title="Arrastra para dar más espacio a la mesa o a la biblioteca · doble clic: restablecer"></div>
 <section id="bottom">
   <aside id="side">
     <div class="sideh">
@@ -87,10 +82,7 @@
       <button id="btnAnalyze" title="Detecta BPM, tono, volumen y carátula de los archivos seleccionados (o de todos los de la lista)">⚡ Analizar</button>
       <span id="libCount"></span>
     </div>
-    <div class="lhead">
-      <span data-sort="title">Título</span><span data-sort="artist">Artista</span><span data-sort="bpm">BPM</span>
-      <span data-sort="key">Tono</span><span data-sort="dur">Duración</span><span data-sort="mtime">Fecha</span><span data-sort="kind">Tipo</span><span></span>
-    </div>
+    <div class="lhead"></div>
     <div id="rows"><div class="empty">Pulsa <b>＋ Carpeta</b> para añadir tu música y vídeos, o arrastra archivos aquí.</div></div>
   </section>
 
@@ -131,6 +123,8 @@
         <button id="plReset" title="Quitar marcas de reproducidas">↺</button>
         <button id="plClear" title="Vaciar la lista">✕</button>
       </div>
+      <div id="mixPrev"><canvas id="mixCanvas" title="Próxima mezcla: arrastra arriba para mover dónde sale la canción actual y abajo dónde entra la siguiente"></canvas><div id="mixInfo"></div>
+        <div class="mixctl"><span>Esta mezcla:</span><select id="mixType"><option value="">Como el automix</option><option value="fade">Fundido</option><option value="filter">Filtro</option><option value="bass">Cambio de graves</option><option value="echo">Eco de salida</option><option value="dip">Bajar y subir</option><option value="cut">Corte seco</option></select><input type="range" id="mixDur" min="1" max="30" step="0.5"><span id="mixDurV"></span></div></div>
       <div class="pltot" id="plTot"></div>
       <div id="plItems"></div>
     </div>
@@ -146,56 +140,56 @@
 </section>
 
 <dialog id="dlgSettings">
-  <h2>Ajustes de ZAHU DJ</h2>
-  <div class="grid2">
-    <fieldset>
-      <legend>Audio</legend>
+  <h2>⚙ Ajustes de ZAHU DJ <small class="dim">— todo se guarda solo para las próximas sesiones</small></h2>
+  <nav class="stabs"><button data-st="audio" class="on">Audio</button><button data-st="mezcla">Mezcla y Automix</button><button data-st="aspecto">Platos y aspecto</button><button data-st="biblio">Biblioteca</button><button data-st="ia">IA</button><button data-st="atajos">Atajos</button></nav>
+  <section class="spane on" data-st="audio"><div class="grid2">
+    <fieldset><legend>Dispositivos</legend>
       <label>Salida (altavoces / tarjeta)<select id="outSel"></select></label>
       <label>Entrada (micrófono)<select id="inSel"></select></label>
       <label>Auriculares (escucha previa)<select id="cueSel"></select></label>
-      <button id="btnDevices">Detectar dispositivos</button>
-    </fieldset>
-    <fieldset>
-      <legend>Luces de los platos</legend>
-      <label class="chk"><input type="checkbox" id="setLight"> Encender las luces</label>
-      <div class="colors"><label>Plato A<input type="color" id="colA"></label><label>Plato B<input type="color" id="colB"></label></div>
-    </fieldset>
-    <fieldset>
-      <legend>Automix y biblioteca</legend>
-      <label class="chk"><input type="checkbox" id="setTrim"> Recortar silencios al principio y al final</label>
-      <label class="chk"><input type="checkbox" id="setLoop"> Repetir la lista al terminar</label>
+      <button id="btnDevices">Detectar dispositivos</button></fieldset>
+    <fieldset><legend>Grabación y letras</legend>
       <label class="chk"><input type="checkbox" id="setRecVideo"> Grabar también el vídeo (REC)</label>
-      <label class="chk"><input type="checkbox" id="setLrc"> Guardar letras .lrc junto a la canción</label>
-    </fieldset>
-    <fieldset>
-      <legend>Inteligencia artificial (opcional)</legend>
+      <label class="chk"><input type="checkbox" id="setLrc"> Guardar letras .lrc junto a la canción</label></fieldset>
+  </div></section>
+  <section class="spane" data-st="mezcla"><div class="grid2">
+    <fieldset><legend>Automix (valores por defecto)</legend>
+      <label>Tipo de fusión<select id="setAmType"><option value="fade">Fundido</option><option value="filter">Filtro</option><option value="bass">Cambio de graves</option><option value="echo">Eco de salida</option><option value="dip">Bajar y subir</option><option value="cut">Corte seco</option></select></label>
+      <label>Duración de la fusión (s)<input type="number" id="setAmDur" min="1" max="30" step="0.5"></label>
+      <label class="chk"><input type="checkbox" id="setMatch"> Igualar BPM durante la mezcla</label>
+      <label class="chk"><input type="checkbox" id="setTempoBack"> Después, volver el tempo a 0 poco a poco</label>
+      <label class="chk"><input type="checkbox" id="setTrim"> Recortar silencios al principio y al final</label>
+      <label class="chk"><input type="checkbox" id="setLoop"> Repetir la lista al terminar</label></fieldset>
+    <fieldset><legend>Platos y mezclador</legend>
+      <label>Rango del tempo al cargar<select id="setRange"><option value="8">±8 %</option><option value="16">±16 %</option><option value="50">±50 %</option></select></label>
+      <label>Curva del crossfader<select id="setCurve"><option value="smooth">Suave</option><option value="sharp">Corte</option></select></label>
+      <p class="dim">La ganancia general (−15 a +15 dB), el compresor y el limitador del master están en el mezclador central y también se guardan.</p></fieldset>
+  </div></section>
+  <section class="spane" data-st="aspecto"><div class="grid2">
+    <fieldset><legend>Luces</legend>
+      <label class="chk"><input type="checkbox" id="setLight"> Encender las luces de los platos</label>
+      <div class="colors"><label>Luz A<input type="color" id="colA"></label><label>Luz B<input type="color" id="colB"></label></div></fieldset>
+    <fieldset><legend>Discos</legend>
+      <div class="colors"><label>Disco A<input type="color" id="platA"></label><label>Disco B<input type="color" id="platB"></label><label>Nombre ZAHU DJ<input type="color" id="nameCol"></label></div>
+      <button id="resetLook">Colores originales</button></fieldset>
+  </div></section>
+  <section class="spane" data-st="biblio"><div class="grid2">
+    <fieldset><legend>Fecha que se muestra</legend>
+      <label>Fecha de los archivos<select id="setDateSrc"><option value="folder">La de la carpeta que los contiene</option><option value="file">La del propio archivo (modificación)</option><option value="created">La de creación del archivo</option></select></label></fieldset>
+    <fieldset><legend>Columnas</legend><p class="dim">En la biblioteca, arrastra los títulos de las columnas para cambiarlas de orden. Con clic derecho (o ⚙) eliges cuáles se ven: álbum, género, año, tamaño, volumen, veces reproducida, carpeta, ruta…</p></fieldset>
+  </div></section>
+  <section class="spane" data-st="ia"><fieldset><legend>Inteligencia artificial (opcional)</legend>
       <label>Comando de Python<input id="setPy"></label>
-      <label>Modelo de letras (Whisper)<select id="setWModel">
-        <option value="tiny">tiny (muy rápido)</option><option value="base">base</option>
-        <option value="small">small (recomendado)</option><option value="medium">medium (más preciso)</option>
-      </select></label>
-      <label>Idioma de las letras<select id="setWLang">
-        <option value="">Automático</option><option value="es">Español</option><option value="en">Inglés</option>
-        <option value="fr">Francés</option><option value="it">Italiano</option><option value="pt">Portugués</option><option value="ja">Japonés</option>
-      </select></label>
+      <label>Modelo de letras (Whisper)<select id="setWModel"><option value="tiny">tiny (muy rápido)</option><option value="base">base</option><option value="small">small (recomendado)</option><option value="medium">medium (más preciso)</option></select></label>
+      <label>Idioma de las letras<select id="setWLang"><option value="">Automático</option><option value="es">Español</option><option value="en">Inglés</option><option value="fr">Francés</option><option value="it">Italiano</option><option value="pt">Portugués</option><option value="ja">Japonés</option></select></label>
       <div><button id="btnAiCheck">Comprobar IA</button> <button id="btnAiInstall" title="Crea una carpeta propia (zahu-ia) e instala Demucs y Whisper. Necesita Python y ffmpeg.">⬇ Instalar IA</button></div>
-      <span id="aiStatus" class="dim"></span>
-    </fieldset>
-    <fieldset>
-      <legend>Atajos de teclado</legend>
+      <span id="aiStatus" class="dim"></span></fieldset></section>
+  <section class="spane" data-st="atajos"><fieldset><legend>Atajos de teclado</legend>
       <div class="keys">
-        <span><kbd>Espacio</kbd> Play/pausa automix</span>
-        <span><kbd>Z</kbd>/<kbd>M</kbd> Play A / B</span>
-        <span><kbd>X</kbd>/<kbd>N</kbd> CUE A / B</span>
-        <span><kbd>1</kbd>–<kbd>4</kbd> Hotcues A</span>
-        <span><kbd>7</kbd>–<kbd>0</kbd> Hotcues B</span>
-        <span><kbd>←</kbd>/<kbd>→</kbd> Crossfader</span>
-        <span><kbd>Ctrl</kbd>+<kbd>F</kbd> Buscar</span>
-        <span><kbd>Intro</kbd> Añadir selección a la lista</span>
-        <span><kbd>F1</kbd>–<kbd>F8</kbd> Sampler</span>
-      </div>
-    </fieldset>
-  </div>
+        <span><kbd>Espacio</kbd> Play/pausa automix</span><span><kbd>Z</kbd>/<kbd>M</kbd> Play A / B</span><span><kbd>X</kbd>/<kbd>N</kbd> CUE A / B</span>
+        <span><kbd>1</kbd>–<kbd>4</kbd> Hotcues A</span><span><kbd>7</kbd>–<kbd>0</kbd> Hotcues B</span><span><kbd>←</kbd>/<kbd>→</kbd> Crossfader</span>
+        <span><kbd>Ctrl</kbd>+<kbd>F</kbd> Buscar</span><span><kbd>Intro</kbd> Añadir selección a la lista</span><span><kbd>F1</kbd>–<kbd>F8</kbd> Sampler</span>
+      </div></fieldset></section>
   <div class="dlgfoot"><button id="setClose" class="primary">Cerrar</button></div>
 </dialog>
 
@@ -239,7 +233,20 @@
     <label class="chk"><input type="checkbox" id="msgScroll"> Desplazar (marquesina)</label>
     <label class="chk"><input type="checkbox" id="msgBox"> Franja oscura detrás</label>
   </div>
+  <fieldset class="logobox"><legend>Logo en pantalla (PNG, JPG, SVG, GIF animado, WEBP)</legend>
+    <div class="lgrow"><img id="msgLogoPrev" alt=""><div class="lgctl">
+      <label class="filebtn">📁 Elegir logo…<input type="file" id="msgLogoFile" accept=".png,.jpg,.jpeg,.svg,.gif,.webp,image/*" hidden></label><button id="msgLogoDel">Quitar</button>
+      <label class="chk"><input type="checkbox" id="msgShowLogo"> Mostrar el logo</label>
+      <label>Posición<select id="msgLogoPos"><option value="tl">Arriba izquierda</option><option value="tc">Arriba centro</option><option value="tr">Arriba derecha</option><option value="ml">Centro izquierda</option><option value="mc">Centro</option><option value="mr">Centro derecha</option><option value="bl">Abajo izquierda</option><option value="bc">Abajo centro</option><option value="br">Abajo derecha</option></select></label>
+      <label>Tamaño<input type="range" id="msgLogoSize" min="5" max="60"></label></div></div>
+  </fieldset>
   <div class="dlgfoot"><button id="msgShow" class="primary">Mostrar</button><button id="msgHide">Ocultar</button><span class="sp"></span><button id="msgClose">Cerrar</button></div>
+</dialog>
+
+<dialog id="dlgPlug">
+  <h2>🎛 Plugins del master <small class="dim">— se aplican a toda la mezcla, en orden de arriba abajo</small></h2>
+  <div id="rack"></div>
+  <div class="dlgfoot"><button id="plugReset">Quitar todos</button><span class="sp"></span><button id="plugClose" class="primary">Cerrar</button></div>
 </dialog>
 
 <div id="menu" class="menu"></div>
