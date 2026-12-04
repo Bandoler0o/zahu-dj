@@ -1,18 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f36"/><stop offset="1" stop-color="#0c0d10"/></linearGradient>
-<radialGradient id="rec" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#1d1f24"/><stop offset="1" stop-color="#050506"/></radialGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3138"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+<radialGradient id="rec" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#202227"/><stop offset="1" stop-color="#050506"/></radialGradient>
 <linearGradient id="arm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9aa1aa"/></linearGradient>
 </defs>
 <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
 <rect x="64.5" y="64.5" width="895" height="895" rx="200" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="3"/>
-<circle cx="480" cy="540" r="300" fill="url(#rec)"/>
-<circle cx="480" cy="540" r="300" fill="none" stroke="#ffffff" stroke-width="10" stroke-opacity=".9"/>
-<g fill="none" stroke="#ffffff" stroke-opacity=".10" stroke-width="3">
-<circle cx="480" cy="540" r="255"/><circle cx="480" cy="540" r="215"/><circle cx="480" cy="540" r="175"/></g>
-<circle cx="480" cy="540" r="92" fill="#f4f5f7"/>
-<circle cx="480" cy="540" r="14" fill="#0c0d10"/>
-<path d="M790 210 C 760 330, 700 400, 690 470 L 640 560" fill="none" stroke="url(#arm)" stroke-width="16" stroke-linecap="round"/>
-<rect x="612" y="548" width="56" height="34" rx="8" fill="#f4f5f7" transform="rotate(28 640 565)"/>
-<circle cx="790" cy="210" r="34" fill="#1a1c20" stroke="#ffffff" stroke-opacity=".85" stroke-width="6"/>
+<circle cx="470" cy="440" r="250" fill="url(#rec)"/>
+<circle cx="470" cy="440" r="250" fill="none" stroke="#ffffff" stroke-width="9" stroke-opacity=".92"/>
+<g fill="none" stroke="#ffffff" stroke-opacity=".10" stroke-width="3"><circle cx="470" cy="440" r="212"/><circle cx="470" cy="440" r="178"/><circle cx="470" cy="440" r="144"/></g>
+<circle cx="470" cy="440" r="76" fill="#f4f5f7"/>
+<circle cx="470" cy="440" r="12" fill="#0c0d10"/>
+<path d="M760 150 C 735 250, 685 310, 676 370 L 632 450" fill="none" stroke="url(#arm)" stroke-width="15" stroke-linecap="round"/>
+<rect x="606" y="438" width="52" height="32" rx="8" fill="#f4f5f7" transform="rotate(28 632 454)"/>
+<circle cx="760" cy="150" r="31" fill="#1a1c20" stroke="#ffffff" stroke-opacity=".85" stroke-width="6"/>
+<text x="512" y="845" text-anchor="middle" font-family="Inter Display, Inter, Roboto, DejaVu Sans" font-weight="300" font-size="132" letter-spacing="34" fill="#f4f5f7">ZAHU</text>
+<text x="512" y="905" text-anchor="middle" font-family="Inter Display, Inter, Roboto, DejaVu Sans" font-weight="600" font-size="44" letter-spacing="26" fill="#9aa3ad">DJ</text>
 </svg>
