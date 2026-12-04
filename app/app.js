@@ -48,10 +48,11 @@ const settings = Object.assign({
   colorA: '#2f9bff', colorB: '#ff3d57', lightOn: true, vfit: 'cover',
   msg: { text: '', show: false, target: 'both', pos: 'bottom', scroll: true, size: 7, color: '#ffffff', box: true, logoPos: 'tr', logoSize: 18 },
   globalGain: 0, compAmt: 0, limitCeil: -0.8, platColorA: '#0b0b0b', platColorB: '#0b0b0b', nameColor: '#ffffff', dateSrc: 'folder',
+  platStyle: 'jog', mixFold: { music: false, video: true }, sessName: '',
   tempoBack: true, defRange: 8, stemsOpen: false, stageFrac: 0.66, padMode: { A: 'hot', B: 'hot' },
   rack: [{ type: 'none', on: true, p: [] }, { type: 'none', on: true, p: [] }, { type: 'none', on: true, p: [] }, { type: 'none', on: true, p: [] }]
 }, store.get('settings', {}));
-const saveSettings = () => store.set('settings', settings);
+const saveSettings = () => { if (!window.__noSave) store.set('settings', settings); };
 
 /* ---------------- caché local (IndexedDB) ---------------- */
 const idb = {
@@ -60,7 +61,7 @@ const idb = {
   async get(k) { try { const db = await this.open(); return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch { return undefined; } },
   async set(k, v) { try { const db = await this.open(); await new Promise(res => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = res; }); } catch { } }
 };
-const anKey = t => 'an2:' + t.id + ':' + t.size + ':' + Math.round(t.mtime || 0);
+const anKey = t => 'an3:' + t.id + ':' + t.size + ':' + Math.round(t.mtime || 0);
 
 /* ---------------- pistas ---------------- */
 const Tracks = new Map();
@@ -683,7 +684,7 @@ function applyMetaFrom(t, c) {
 }
 /* ---------------- análisis: forma de onda, BPM, tono, silencios ---------------- */
 function analyzeCore(X, sr, duration) {
-  const n = X.length, BINS = 2400, per = Math.max(1, Math.floor(n / BINS)), peaks = [];
+  const n = X.length, BINS = Math.round(Math.min(20000, Math.max(2400, duration * 40))), per = Math.max(1, Math.floor(n / BINS)), peaks = [];
   const aLo = Math.exp(-2 * Math.PI * 250 / sr), aHi = Math.exp(-2 * Math.PI * 2500 / sr); let lpL = 0, lpH = 0;
   for (let b = 0; b < BINS; b++) {
     let mx = 0, mn = 0, sq = 0, eL = 0, eM = 0, eH = 0, cnt = 0; const s0 = b * per, s1 = Math.min(n, s0 + per);
@@ -1023,7 +1024,7 @@ function deckHTML(id) {
     <div class="fcol tempo"><span class="fl">TEMPO</span><button class="bu" title="Acelerar momentáneamente">▲</button>
       <input type="range" class="vfader tf" min="-8" max="8" step="0.01" value="0" title="Tempo · doble clic = 0">
       <button class="bd" title="Frenar momentáneamente">▼</button><span class="tv">0.0%</span><button class="rng" title="Rango del tempo">±8</button><button class="t0" title="Volver el tempo a 0">=0</button></div>
-    <div class="plat"><canvas title="Arrastra el disco para buscar"></canvas><div class="times"><span class="el">00:00.0</span><span class="rm">-00:00.0</span></div></div>
+    <div class="plat"><canvas title="Arrastra el disco para buscar"></canvas><div class="pk pk-in" data-k="filter"></div><div class="pk pk-out" data-k="key"></div><div class="times"><span class="el">00:00.0</span><span class="rm">-00:00.0</span></div></div>
   </div>
   <div class="stembox"><button class="stog" title="Mostrar u ocultar la separación de voz e instrumentos">✂ SEPARACIÓN VOZ / INSTRUMENTOS <b>▾</b></button>
   <div class="stems">${STEMS.map(([k, n]) => `<label data-s="${k}"><span>${n}<em>100</em></span><input type="range" min="0" max="150" value="100"></label>`).join('')}
@@ -1049,7 +1050,7 @@ function bindDeck(d) {
     el: q('.times .el'), rm: q('.times .rm'), tf: q('.tf'), tv: q('.tv'), rng: q('.rng'), vf: $('.vf', chf), vv: $('.vv', chf), vu: $('canvas.vu', chf),
     play: q('.play'), st: q('.dstatus'), pads: $$('.pad4', r), modes: $$('.pmodes button', r), echo: q('.echo'), lock: q('.lock'), ai: q('.ai'), kara: q('.kara'), stems: {}, knobs: {}
   };
-  const K = (k, o) => ui.knobs[k] = makeKnob($(`[data-k="${k}"]`, strip), o);
+  const K = (k, o) => ui.knobs[k] = makeKnob($(`[data-k="${k}"]`, strip) || q(`[data-k="${k}"]`), o);
   K('gain', { label: 'GANANCIA', min: -15, max: 15, def: 0, bip: true, fmt: v => (v > 0 ? '+' : '') + v.toFixed(1), onChange: v => d.trim.gain.setTargetAtTime(Math.pow(10, v / 20), ctx.currentTime, 0.02) });
   K('hi', { label: 'AGUDOS', min: 0, max: 200, def: 100, bip: true, fmt: v => Math.round(v) + '%', onChange: v => d.setEq('hi', v) });
   K('mid', { label: 'MEDIOS', min: 0, max: 200, def: 100, bip: true, fmt: v => Math.round(v) + '%', onChange: v => d.setEq('mid', v) });
@@ -1202,7 +1203,64 @@ function labelLayer(d, LR) {
   g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(LR * 0.62, -LR * 0.025, LR * 0.3, LR * 0.05);
   d._lbl = c; d._lblKey = key; return c;
 }
+function jogLayers(d, S) {
+  const col = d.side ? settings.colorB : settings.colorA, pc = d.side ? settings.platColorB : settings.platColorA;
+  const key = ['jog', S, col, pc, settings.lightOn].join('|'); if (d._platKey === key && d._pc) return d._pc;
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const cx = S * 0.5, cy = S * 0.5, R = S * 0.36;
+  const base = mk(), g = base.getContext('2d');
+  // aro de LEDs (apagados) y hueco del chasis
+  g.fillStyle = '#060708'; g.beginPath(); g.arc(cx, cy, R * 1.26, 0, 7); g.fill();
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; g.fillStyle = settings.lightOn ? rgba(col, 0.13) : '#1a1c20'; g.beginPath(); g.arc(cx + Math.cos(a) * R * 1.205, cy + Math.sin(a) * R * 1.205, S * 0.008, 0, 7); g.fill(); }
+  // tapa superior negra brillante con aro plateado
+  const rim = g.createConicGradient ? g.createConicGradient(0, cx, cy) : null;
+  if (rim) { [[0, '#8d939b'], [0.12, '#f4f6f8'], [0.25, '#7c828a'], [0.4, '#dfe3e7'], [0.55, '#6c727a'], [0.7, '#eef1f4'], [0.85, '#868c94'], [1, '#8d939b']].forEach(([o, c]) => rim.addColorStop(o, c)); g.fillStyle = rim; }
+  else g.fillStyle = '#b8bec6';
+  g.beginPath(); g.arc(cx, cy, R * 1.035, 0, 7); g.fill();
+  const tg = g.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R); tg.addColorStop(0, shade(pc, 2.4)); tg.addColorStop(0.6, shade(pc, 1.3)); tg.addColorStop(1, pc);
+  g.fillStyle = tg; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.lineWidth = Math.max(1, S * 0.0015);
+  for (let rr = R * 0.45; rr < R * 0.98; rr += R * 0.045) { g.strokeStyle = 'rgba(255,255,255,.035)'; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke(); }
+  const gl = g.createLinearGradient(cx - R, cy - R, cx + R * 0.2, cy + R * 0.2); gl.addColorStop(0, 'rgba(255,255,255,.16)'); gl.addColorStop(0.5, 'rgba(255,255,255,.02)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  // buje central plateado
+  const hub = g.createRadialGradient(cx - R * 0.1, cy - R * 0.12, R * 0.02, cx, cy, R * 0.4); hub.addColorStop(0, '#ffffff'); hub.addColorStop(0.5, '#b9bfc7'); hub.addColorStop(1, '#5c626a');
+  g.fillStyle = hub; g.beginPath(); g.arc(cx, cy, R * 0.4, 0, 7); g.fill();
+  // aro moleteado (gira)
+  const grip = mk(), gg = grip.getContext('2d'); gg.translate(cx, cy);
+  gg.fillStyle = '#141619'; gg.beginPath(); gg.arc(0, 0, R * 1.16, 0, 7); gg.arc(0, 0, R * 1.04, 0, 7, true); gg.fill();
+  for (let i = 0; i < 120; i++) { gg.rotate(Math.PI * 2 / 120); gg.fillStyle = i % 2 ? '#24272c' : '#0b0c0e'; gg.fillRect(R * 1.045, -S * 0.004, R * 0.11, S * 0.008); }
+  d._pc = { base, grip, cx, cy, R }; d._platKey = key; return d._pc;
+}
+function drawJog(d, dt) {
+  const cv = d.ui.plat, g = cv.getContext('2d'), S = cv.width; if (!S) return;
+  if (d.playing) d.angle += dt * 2 * Math.PI * (33.333 / 60) * d.el.playbackRate;
+  const L = jogLayers(d, S), { cx, cy, R } = L, col = d.side ? settings.colorB : settings.colorA, lvl = clamp(d._lvl || 0, 0, 1);
+  g.clearRect(0, 0, S, S); g.drawImage(L.base, 0, 0);
+  // LEDs: progreso de la canción y punto que gira
+  const p = d.duration ? clamp((d.time - d.inPt) / Math.max(0.1, d.end - d.inPt), 0, 1) : 0, n = 40, pos = ((d.angle / (Math.PI * 2)) % 1 + 1) % 1;
+  if (settings.lightOn && d.track) {
+    g.save(); g.shadowColor = col; g.shadowBlur = S * 0.02;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + i / n * Math.PI * 2, on = i / n <= p, spin = Math.abs(i / n - pos) < 0.5 / n * 2.2 || Math.abs(i / n - pos) > 1 - 1.1 / n;
+      if (!on && !spin) continue; g.fillStyle = spin ? '#ffffff' : rgba(col, 0.55 + 0.45 * lvl);
+      g.beginPath(); g.arc(cx + Math.cos(a) * R * 1.205, cy + Math.sin(a) * R * 1.205, S * 0.008, 0, 7); g.fill();
+    }
+    g.restore();
+  }
+  g.save(); g.translate(cx, cy); g.rotate(d.angle); g.translate(-cx, -cy); g.drawImage(L.grip, 0, 0); g.restore();
+  // marca blanca que gira sobre la tapa
+  g.save(); g.translate(cx, cy); g.rotate(d.angle); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(R * 0.78, -S * 0.004, R * 0.18, S * 0.008); g.restore();
+  const LR = R * 0.34;
+  g.save(); g.translate(cx, cy); g.rotate(d.angle);
+  if (d.track && d.track.kind === 'video' && !d.cover && d.el.readyState >= 2) {
+    g.beginPath(); g.arc(0, 0, LR, 0, 7); g.clip(); const v = d.el, iw = v.videoWidth, ih = v.videoHeight, sc = (LR * 2) / Math.min(iw, ih); g.drawImage(v, -iw * sc / 2, -ih * sc / 2, iw * sc, ih * sc);
+  } else g.drawImage(labelLayer(d, LR), -Math.ceil(LR * 2) / 2, -Math.ceil(LR * 2) / 2);
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = S * 0.006; g.beginPath(); g.arc(cx, cy, LR, 0, 7); g.stroke();
+}
 function drawPlatter(d, dt) {
+  if (settings.platStyle !== 'tt') return drawJog(d, dt);
   const cv = d.ui.plat, g = cv.getContext('2d'), S = cv.width; if (!S) return;
   if (d.playing) d.angle += dt * 2 * Math.PI * (33.333 / 60) * d.el.playbackRate;
   const L = platLayers(d, S), { cx, cy, R } = L, col = d.side ? settings.colorB : settings.colorA, lvl = clamp(d._lvl || 0, 0, 1);
@@ -1396,6 +1454,53 @@ function drawLyrics(g, W, H) {
   drawLine(L[i + 1], cyBase + fs * 1.25, fs * 0.7, 'next');
   g.globalAlpha = ga;
 }
+/* ---- pantalla de la controladora (modo Música) ---- */
+function drawEng(g, W, H) {
+  g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
+  const dp = devicePixelRatio || 1, roomy = H / dp > 250, hh = roomy ? H * 0.37 : H / 2 - 2, fs = Math.round(clamp(hh * 0.12, 10 * dp, 18 * dp));
+  decks.forEach((d, i) => {
+    const y = i === 0 ? 0 : H - hh, col = d.side ? settings.colorB : settings.colorA, bh = Math.round(hh * 0.36), wy = y + bh, wh = hh - bh;
+    g.fillStyle = '#0f1318'; g.fillRect(0, y, W, bh); g.fillStyle = col; g.fillRect(0, y, 4, hh);
+    const cs = bh - 6;
+    if (d.cover) g.drawImage(d.cover, 8, y + 3, cs, cs); else { g.fillStyle = shade(col, 0.4); g.fillRect(8, y + 3, cs, cs); g.fillStyle = '#fff'; g.font = `800 ${Math.round(cs * 0.6)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(d.id, 8 + cs / 2, y + 3 + cs / 2); }
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    const tx = 16 + cs, rw = W * 0.3;
+    g.fillStyle = '#fff'; g.font = `700 ${fs}px system-ui`; g.fillText(trunc(g, d.track ? d.track.title : 'Plato ' + d.id + ' vacío', W - tx - rw), tx, y + bh * 0.45);
+    g.fillStyle = '#8b95a3'; g.font = `${Math.round(fs * 0.85)}px system-ui`; g.fillText(trunc(g, d.track ? (d.track.artist || '') : '', W - tx - rw), tx, y + bh * 0.85);
+    g.textAlign = 'right'; g.font = `700 ${fs}px "SF Mono", Consolas, monospace`; g.fillStyle = '#bff3ff';
+    g.fillText(d.bpm ? d.bpm.toFixed(1) + ' BPM' : '', W - 10, y + bh * 0.45);
+    g.fillStyle = d.playing && d.end - d.time < 30 ? '#ff3b4f' : '#ffd23a'; g.font = `600 ${Math.round(fs * 0.9)}px "SF Mono", Consolas, monospace`;
+    g.fillText(d.track ? '-' + fmtT(Math.max(0, d.end - d.time) / (d.el.playbackRate || 1)) : '', W - 10, y + bh * 0.88);
+    const k = d.analysis && d.analysis.key; if (k) { g.fillStyle = '#ffb21e'; g.font = `${Math.round(fs * 0.8)}px system-ui`; g.fillText(keyName(k.pc + d.key, k.minor), W - 10 - rw * 0.55, y + bh * 0.88); }
+    g.textAlign = 'left';
+    // onda ampliada que se desplaza
+    if (d.waveImg && d.duration) {
+      const img = d.waveImg, D = d.duration, span = 12, t0 = d.time - span / 2, a = Math.max(0, t0), b = Math.min(D, t0 + span);
+      if (b > a) g.drawImage(img, a / D * img.width, 0, (b - a) / D * img.width, img.height, (a - t0) / span * W, wy + 2, (b - a) / span * W, wh - 4);
+      const xs = t => (t - t0) / span * W;
+      g.fillStyle = 'rgba(5,7,10,.65)'; if (d.inPt > t0) g.fillRect(0, wy, xs(d.inPt), wh); if (d.end < t0 + span) g.fillRect(xs(d.end), wy, W - xs(d.end), wh);
+      if (d.analysis && d.analysis.bpm) { const bl = 60 / d.analysis.bpm; g.fillStyle = 'rgba(255,255,255,.12)'; for (let t = d.inPt + Math.ceil((t0 - d.inPt) / bl) * bl; t < t0 + span; t += bl) g.fillRect(xs(t), wy + wh - 6, 1, 6); }
+      if (d.loop) { g.fillStyle = 'rgba(53,208,127,.25)'; g.fillRect(xs(d.loop.start), wy, xs(d.loop.end) - xs(d.loop.start), wh); }
+    } else { g.fillStyle = '#1b2028'; g.fillRect(0, wy + wh / 2, W, 1); }
+    g.save(); g.shadowColor = col; g.shadowBlur = 8; g.fillStyle = '#fff'; g.fillRect(W / 2 - 1, wy, 2, wh); g.restore();
+  });
+  // centro: reloj, estado y lo siguiente de la lista
+  const my = hh + 4, mh = H - 2 * hh - 8; if (!roomy || mh < 30 * dp) return;
+  const L = pl().items, ld = leadPlaying(), start = ld && ld.plUid ? plIndexOfUid(ld.plUid) : AM.idx;
+  const lh = clamp(mh / 5, 12 * dp, fs * 1.6), maxRows = Math.max(1, Math.floor((mh - lh * 1.3) / lh));
+  const ups = []; for (let i = Math.max(0, start + 1); i < L.length && ups.length < Math.min(4, maxRows); i++) ups.push([i, L[i]]); g.font = `600 ${Math.round(lh * 0.62)}px system-ui`;
+  g.fillStyle = '#ffb21e'; g.fillText(AM.on ? '▶ AUTOMIX · A continuación' : '▶ A continuación', 10, my + lh * 0.8);
+  g.textAlign = 'right'; g.fillStyle = '#9fe8ff'; g.fillText(new Date().toLocaleTimeString('es-ES'), W - 10, my + lh * 0.8); g.textAlign = 'left';
+  ups.forEach(([i, it], k) => {
+    const t = trackFromRef(it.ref), y2 = my + lh * (k + 1.8), m = t ? meta[t.id] || {} : {};
+    g.fillStyle = k === 0 ? '#fff' : '#aeb6c2'; g.font = `${k === 0 ? 700 : 400} ${Math.round(lh * 0.58)}px system-ui`;
+    g.fillText(trunc(g, `${i + 1}. ${t ? label(t) : it.ref.name}`, W * 0.7), 10, y2);
+    g.textAlign = 'right'; g.font = `${Math.round(lh * 0.55)}px "SF Mono", Consolas, monospace`; g.fillStyle = '#8b95a3';
+    g.fillText(`${m.bpm ? m.bpm.toFixed(0) + ' BPM  ' : ''}${t && dur(t) ? fmtDur(effDur(t)) : ''}`, W - 10, y2); g.textAlign = 'left';
+  });
+  if (!ups.length) { g.fillStyle = '#6b7480'; g.font = `${Math.round(lh * 0.55)}px system-ui`; g.fillText('La lista no tiene más canciones.', 10, my + lh * 1.8); }
+}
+
 /* ---- capas de vídeo nativas (fluidas) + lienzos de visualizador y textos ---- */
 function layerState() {
   const v = d => settings.mode === 'video' && d.track && d.track.kind === 'video', [A, B] = decks, la = v(A), lb = v(B), x = XF.v;
@@ -1406,7 +1511,7 @@ function layerState() {
 }
 function setOp(T, i, v) { v = Math.round(v * 100) / 100; if (T.op[i] !== v) { T.op[i] = v; T.v[i].style.opacity = v; } }
 function paintLayers(T, W, H, isOut) {
-  const L = layerState(); setOp(T, 0, L.a); setOp(T, 1, L.b); if (T.logo && (frame % 10 === 0 || T.logo._src !== msgLogoURL)) placeLogo(T.logo, isOut);
+  const L = layerState(); if (T === MAIN && settings.mode === 'music') L.bg = false; setOp(T, 0, L.a); setOp(T, 1, L.b); if (T.logo && (frame % 10 === 0 || T.logo._src !== msgLogoURL)) placeLogo(T.logo, isOut);
   if (T.fit !== settings.vfit) { T.fit = settings.vfit; T.v.forEach(v => v.style.objectFit = settings.vfit); }
   if (L.bg) {
     const bw = Math.min(W, 1280), bh = Math.max(1, Math.round(H * bw / W));
@@ -1451,8 +1556,9 @@ function placeLogo(img, isOut) {
 function refreshOut(d) {
   if (!OUT || !OUT.win || OUT.win.closed) return;
   const v = OUT.v[d.side];
+  OUT.t0 = performance.now();
   try { v.srcObject = d.track && d.track.kind === 'video' && d.el.captureStream ? d.el.captureStream() : null; if (v.srcObject) v.play().catch(() => { }); }
-  catch { v.srcObject = null; }
+  catch { v.srcObject = null; OUT.canvasMode = true; }
 }
 function detachVideo() {
   if (outWin && !outWin.closed) { outWin.focus(); return; }
@@ -1460,14 +1566,19 @@ function detachVideo() {
   if (!outWin) return toast('No se pudo abrir la ventana de vídeo.');
   const doc = outWin.document;
   doc.open(); doc.write(`<!doctype html><html><head><title>ZAHU DJ — Salida de vídeo</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}canvas,video{position:absolute;inset:0;width:100%;height:100%;display:block}video{opacity:0;object-fit:cover}#h{position:fixed;top:10px;left:50%;transform:translateX(-50%);color:#fff;font:14px system-ui;background:rgba(0,0,0,.6);padding:6px 12px;border-radius:6px;transition:opacity 1s;z-index:5}</style></head><body><canvas id="bg"></canvas><video id="va" muted playsinline autoplay></video><video id="vb" muted playsinline autoplay></video><canvas id="fg"></canvas><img id="lg" alt=""><div id="h">Arrastra esta ventana a la otra pantalla · doble clic = pantalla completa</div></body></html>`); doc.close();
-  OUT = { win: outWin, bg: doc.getElementById('bg'), fg: doc.getElementById('fg'), logo: doc.getElementById('lg'), v: [doc.getElementById('va'), doc.getElementById('vb')], op: [-1, -1] };
+  OUT = { t0: performance.now(), canvasMode: false, win: outWin, bg: doc.getElementById('bg'), fg: doc.getElementById('fg'), logo: doc.getElementById('lg'), v: [doc.getElementById('va'), doc.getElementById('vb')], op: [-1, -1] };
   decks.forEach(refreshOut);
   doc.addEventListener('dblclick', () => doc.fullscreenElement ? doc.exitFullscreen() : doc.documentElement.requestFullscreen().catch(() => { }));
   setTimeout(() => { const h = doc.getElementById('h'); if (h) h.style.opacity = 0; }, 5000);
   const loop = () => {
     if (!outWin || outWin.closed) return dockVideo();
-    const dpr = Math.min(2, outWin.devicePixelRatio || 1);
-    paintLayers(OUT, Math.round(outWin.innerWidth * dpr), Math.round(outWin.innerHeight * dpr), true);
+    const dpr = Math.min(2, outWin.devicePixelRatio || 1), W = Math.round(outWin.innerWidth * dpr), H = Math.round(outWin.innerHeight * dpr);
+    if (!OUT.canvasMode && performance.now() - OUT.t0 > 2500 && decks.some(d => settings.mode === 'video' && d.track && d.track.kind === 'video' && d.playing && !(OUT.v[d.side].readyState >= 2 && OUT.v[d.side].videoWidth))) OUT.canvasMode = true;
+    if (OUT.canvasMode) {
+      OUT.v.forEach(v => v.style.opacity = 0); const cw = Math.min(W, 1920), ch = Math.round(H * cw / W);
+      if (OUT.bg.width !== cw || OUT.bg.height !== ch) { OUT.bg.width = cw; OUT.bg.height = ch; }
+      renderScreen(OUT.bg.getContext('2d'), cw, ch); if (OUT.logo) placeLogo(OUT.logo, true);
+    } else paintLayers(OUT, W, H, true);
     outWin.requestAnimationFrame(loop);
   };
   outWin.requestAnimationFrame(loop);
@@ -2388,7 +2499,10 @@ function draw(now) {
   if (l > 0.97) NV.pk[0] = now + 700; if (r > 0.97) NV.pk[1] = now + 700;
   drawNeedleVU($('#needleVU'), lD, rD, (mComp.reduction || 0) + (limiter.reduction || 0), dt); drawHVU($('#topVU'), [l, r]);
   const wrap = $('#screenWrap'), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
-  if (W && H) paintLayers(MAIN, W, H, false);
+  if (W && H) {
+    paintLayers(MAIN, W, H, false);
+    if (settings.mode === 'music') { const ec = $('#eng'); if (ec.width !== W || ec.height !== H) { ec.width = W; ec.height = H; } drawEng(ec.getContext('2d'), W, H); }
+  }
   if (rec && rec.vcv) renderScreen(rec.vcv.getContext('2d'), rec.vcv.width, rec.vcv.height);
   if (frame % 3 === 0) drawMixPreview();
   if (frame % 30 === 0) {
@@ -2401,9 +2515,50 @@ function draw(now) {
   requestAnimationFrame(draw);
 }
 
+/* ---------------- sesiones con nombre: guardar, abrir, exportar e importar ---------------- */
+function snapshot(name) { saveState(); savePL(); return { v: 1, name, at: Date.now(), settings: JSON.parse(JSON.stringify(settings)), state: store.get('state', null), playlists: PLs, curPL, cues }; }
+async function saveSession(asNew) {
+  let name = settings.sessName;
+  if (asNew || !name) { name = await ask('Nombre de la sesión', name || 'Sesión ' + new Date().toLocaleDateString('es-ES')); if (!name) return; }
+  settings.sessName = name; const list = (await idb.get('sessions')) || [], snap = snapshot(name);
+  const i = list.findIndex(x => x.name === name); if (i >= 0) list[i] = snap; else list.push(snap);
+  await idb.set('sessions', list); saveSettings(); updSessBtn(); toast(`Sesión «${name}» guardada.`);
+}
+function applySnapshot(sn) {
+  if (!sn || !sn.settings) return toast('Ese archivo no es una sesión de ZAHU DJ.');
+  window.__noSave = true;
+  store.set('settings', Object.assign({}, sn.settings, { sessName: sn.name }));
+  if (sn.state) store.set('state', sn.state);
+  if (sn.playlists) { store.set('playlists', sn.playlists); store.set('curPL', sn.curPL); }
+  if (sn.cues) store.set('cues', Object.assign(store.get('cues', {}), sn.cues));
+  location.reload();
+}
+const updSessBtn = () => { $('#btnSess').textContent = '💾 ' + (settings.sessName ? trunc2(settings.sessName, 16) : 'Sesión'); };
+const trunc2 = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+async function sessionMenu(btn) {
+  const m = $('#menu'), r = btn.getBoundingClientRect(), list = (await idb.get('sessions')) || [];
+  m.innerHTML = `<button data-s="save">💾 Guardar sesión${settings.sessName ? ' «' + esc(settings.sessName) + '»' : ''}</button><button data-s="saveas">💾 Guardar como…</button><div class="mh">Abrir sesión</div>` +
+    (list.length ? list.slice().reverse().map((x, i) => `<button data-o="${list.length - 1 - i}">📂 ${esc(x.name)} <small class="dim">${new Date(x.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</small></button>`).join('') : '<div class="mh dim">Aún no hay sesiones guardadas</div>') +
+    `<div class="mh">Archivo</div><button data-s="exp">⇩ Exportar sesión a archivo…</button><button data-s="imp">⇧ Importar sesión de archivo…</button>${list.length ? '<button data-s="del">🗑 Borrar una sesión…</button>' : ''}`;
+  m.style.display = 'block'; m.style.left = Math.min(innerWidth - 280, r.left) + 'px'; m.style.top = (r.bottom + 4) + 'px';
+  m.onchange = null;
+  m.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return; m.style.display = 'none';
+    if (b.dataset.o) { if (confirm(`¿Abrir la sesión «${list[b.dataset.o].name}»? Se cargarán sus listas, platos y ajustes.`)) applySnapshot(list[b.dataset.o]); return; }
+    switch (b.dataset.s) {
+      case 'save': return saveSession(false);
+      case 'saveas': return saveSession(true);
+      case 'exp': { const n = settings.sessName || 'sesion'; return saveBlob(new Blob([JSON.stringify(snapshot(n))], { type: 'application/json' }), n.replace(/[\\/:*?"<>|]/g, '') + '.zahu', [{ name: 'Sesión ZAHU DJ', extensions: ['zahu'] }]); }
+      case 'imp': { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zahu,.json'; inp.onchange = async () => { try { applySnapshot(JSON.parse(await inp.files[0].text())); } catch { toast('No se pudo leer la sesión.'); } }; inp.click(); return; }
+      case 'del': { const n = await ask('Nombre de la sesión a borrar', list[list.length - 1].name); if (!n) return; await idb.set('sessions', list.filter(x => x.name !== n)); if (settings.sessName === n) { settings.sessName = ''; saveSettings(); updSessBtn(); } toast('Sesión borrada.'); }
+    }
+  };
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnSess')) { const m = $('#menu'); if (m.querySelector('[data-s]')) m.style.display = 'none'; } });
+
 /* ---------------- estado de la sesión: se guarda al cerrar y se recupera al abrir ---------------- */
 function saveState() {
-  if (!decks.length || !decks[0].ui) return;
+  if (window.__noSave || !decks.length || !decks[0].ui) return;
   const st = {
     xf: XF.v, am: { idx: AM.idx },
     decks: decks.map(d => ({ ref: d.track ? trackRef(d.track) : null, t: d.time, plUid: d.plUid, range: d.range, key: d.key, keyLock: d.keyLock,
@@ -2447,9 +2602,11 @@ async function main() {
   $('#xfCurve').value = settings.xfCurve; $('#xfCurve').onchange = e => { settings.xfCurve = e.target.value; saveSettings(); setXF(XF.v); };
   $('#btnMic').onclick = toggleMic; $('#btnTalk').onclick = () => setTalk(!talk);
   // modo música / vídeo
-  const setMode = m => { settings.mode = m; saveSettings(); $$('#modeSw button').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); $('#typeF').value = m === 'video' ? 'video' : 'all'; refreshList(); };
+  const applyFold = () => { $('#center').classList.toggle('fold', !!settings.mixFold[settings.mode]); $('#btnMixFold').classList.toggle('on', !settings.mixFold[settings.mode]); document.body.classList.toggle('m-music', settings.mode === 'music'); document.body.classList.toggle('m-video', settings.mode === 'video'); };
+  $('#btnMixFold').onclick = () => { settings.mixFold[settings.mode] = !settings.mixFold[settings.mode]; saveSettings(); applyFold(); };
+  const setMode = m => { settings.mode = m; saveSettings(); applyFold(); $$('#modeSw button').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); $('#typeF').value = m === 'video' ? 'video' : 'all'; refreshList(); };
   $$('#modeSw button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-  $$('#modeSw button').forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode));
+  $$('#modeSw button').forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode)); applyFold();
   $('#lyrOn').checked = settings.lyricsOn; $('#lyrOn').onchange = e => { settings.lyricsOn = e.target.checked; saveSettings(); };
   $('#btnDetach').onclick = () => outWin && !outWin.closed ? dockVideo() : detachVideo(); $('#btnDock').onclick = dockVideo;
   $('#btnSettings').onclick = openSettings; $('#btnRec').onclick = toggleRec;
@@ -2473,6 +2630,8 @@ async function main() {
   $('#plugClose').onclick = () => $('#dlgPlug').close();
   $('#plugReset').onclick = () => { settings.rack = settings.rack.map(() => ({ type: 'none', on: true, p: [] })); saveSettings(); buildRack(); renderRack(); updPlugBtn(); };
   updPlugBtn();
+  $('#btnSess').onclick = e => sessionMenu(e.currentTarget); updSessBtn();
+  $('#setPlat').value = settings.platStyle; $('#setPlat').onchange = e => { settings.platStyle = e.target.value; saveSettings(); decks.forEach(d => { d._platKey = null; d._phi = null; }); };
   // divisor entre la mesa y la biblioteca (arrastrable, se recuerda)
   const applySplit = () => document.body.style.setProperty('--sf', clamp(settings.stageFrac, 0.35, 0.8).toFixed(3));
   applySplit();

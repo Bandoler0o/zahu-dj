@@ -17,6 +17,7 @@
   <canvas id="topVU" width="160" height="16" title="Nivel master"></canvas>
   <div class="sp"></div>
   <div id="outName" title="Salida de audio (cámbiala en Ajustes)">🔊 Salida: predeterminada</div>
+  <button id="btnSess" title="Guardar o abrir sesiones (listas, platos, mezclador y ajustes)">💾 Sesión</button>
   <button id="btnRec" class="rec" title="Grabar la mezcla">● REC</button>
   <button id="btnSettings">⚙ Ajustes</button>
   <button id="btnFull" title="Pantalla completa">⛶</button>
@@ -31,14 +32,15 @@
       <select id="fitSel" title="Cómo se ajusta el vídeo a la pantalla"><option value="cover">⛶ Rellenar pantalla</option><option value="contain">▭ Vídeo completo</option></select>
       <label class="chk" title="Mostrar letras tipo karaoke"><input type="checkbox" id="lyrOn"> <span class="lbl">Karaoke</span>🎤</label>
       <button id="btnMsg" title="Escribir un texto y mostrarlo en pantalla">💬<span class="lbl"> Texto</span></button>
-      <button id="btnDetach" title="Abrir el vídeo en otra ventana (para otra pantalla)">⧉<span class="lbl"> Desacoplar</span></button>
+      <button id="btnMixFold" title="Mostrar u ocultar el mezclador para ver el vídeo más grande">🎚</button>
+      <button id="btnDetach" title="Abrir el vídeo en otra ventana para llevarlo a otra pantalla (doble clic allí = pantalla completa)">⧉ Pantalla externa</button>
     </div>
     <div id="screenWrap">
-      <canvas id="screen"></canvas><canvas id="fg"></canvas><img id="msgLogo" alt="">
+      <canvas id="screen"></canvas><canvas id="eng"></canvas><canvas id="fg"></canvas><img id="msgLogo" alt="">
       <div id="detachedMsg">Vídeo en pantalla externa · doble clic allí = pantalla completa · <button id="btnDock">Acoplar</button></div>
     </div>
     <div id="mixer">
-      <div class="strip" id="stripA"><div class="shead">A</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div><div data-k="filter"></div><div data-k="key"></div></div></div>
+      <div class="strip" id="stripA"><div class="shead">A</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div></div></div>
       <div class="chf" id="chfA"><span class="fl">A</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal A"><canvas class="vu" width="16" height="160"></canvas></div><span class="vv">85</span></div>
       <div class="mmaster">
         <canvas id="needleVU" title="Vúmetros de aguja: nivel izquierdo, derecho y compresión del master"></canvas>
@@ -46,7 +48,7 @@
         <div class="mrow"><div id="kMLo"></div><div id="kMMid"></div><div id="kMHi"></div><div id="kMic"></div></div>
       </div>
       <div class="chf" id="chfB"><span class="fl">B</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal B"><canvas class="vu" width="16" height="160"></canvas></div><span class="vv">85</span></div>
-      <div class="strip" id="stripB"><div class="shead">B</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div><div data-k="filter"></div><div data-k="key"></div></div></div>
+      <div class="strip" id="stripB"><div class="shead">B</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div></div></div>
     </div>
     <div id="xrow">
       <div class="xline"><button id="xfA" title="Todo al plato A">A</button><div class="xfwrap"><input type="range" id="xf" min="0" max="1" step="0.001" value="0" title="Crossfader · doble clic = centro"></div><button id="xfB" title="Todo al plato B">B</button>
@@ -169,6 +171,8 @@
     <fieldset><legend>Luces</legend>
       <label class="chk"><input type="checkbox" id="setLight"> Encender las luces de los platos</label>
       <div class="colors"><label>Luz A<input type="color" id="colA"></label><label>Luz B<input type="color" id="colB"></label></div></fieldset>
+    <fieldset><legend>Estilo de los platos</legend>
+      <label>Tipo de plato<select id="setPlat"><option value="jog">Jog de controladora (como la foto)</option><option value="tt">Giradiscos con brazo</option></select></label></fieldset>
     <fieldset><legend>Discos</legend>
       <div class="colors"><label>Disco A<input type="color" id="platA"></label><label>Disco B<input type="color" id="platB"></label><label>Nombre ZAHU DJ<input type="color" id="nameCol"></label></div>
       <button id="resetLook">Colores originales</button></fieldset>
