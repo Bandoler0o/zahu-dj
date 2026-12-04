@@ -15,6 +15,10 @@
     <button data-mode="video">▶ Vídeo</button>
   </div>
   <canvas id="topVU" width="160" height="16" title="Nivel master"></canvas>
+  <div id="mixPrev" title="Próxima mezcla del automix">
+    <canvas id="mixCanvas" title="Próxima mezcla: arrastra arriba para mover dónde sale la canción actual y abajo dónde entra la siguiente"></canvas>
+    <div class="mixside"><div id="mixInfo"></div><div class="mixctl"><select id="mixType" title="Tipo de fusión de esta mezcla"><option value="">Como el automix</option><option value="fade">Fundido</option><option value="filter">Filtro</option><option value="bass">Cambio de graves</option><option value="echo">Eco de salida</option><option value="dip">Bajar y subir</option><option value="cut">Corte seco</option></select><input type="range" id="mixDur" min="1" max="30" step="0.5" title="Duración de esta fusión"><span id="mixDurV"></span></div></div>
+  </div>
   <div class="sp"></div>
   <div id="outName" title="Salida de audio (cámbiala en Ajustes)">🔊 Salida: predeterminada</div>
   <button id="btnSess" title="Guardar o abrir sesiones (listas, platos, mezclador y ajustes)">💾 Sesión</button>
@@ -125,8 +129,6 @@
         <button id="plReset" title="Quitar marcas de reproducidas">↺</button>
         <button id="plClear" title="Vaciar la lista">✕</button>
       </div>
-      <div id="mixPrev"><canvas id="mixCanvas" title="Próxima mezcla: arrastra arriba para mover dónde sale la canción actual y abajo dónde entra la siguiente"></canvas><div id="mixInfo"></div>
-        <div class="mixctl"><span>Esta mezcla:</span><select id="mixType"><option value="">Como el automix</option><option value="fade">Fundido</option><option value="filter">Filtro</option><option value="bass">Cambio de graves</option><option value="echo">Eco de salida</option><option value="dip">Bajar y subir</option><option value="cut">Corte seco</option></select><input type="range" id="mixDur" min="1" max="30" step="0.5"><span id="mixDurV"></span></div></div>
       <div class="pltot" id="plTot"></div>
       <div id="plItems"></div>
     </div>

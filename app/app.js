@@ -1936,7 +1936,7 @@ function drawMixPreview() {
   const dpr = devicePixelRatio || 1, W = cv.width = Math.round(cv.clientWidth * dpr), H = cv.height = Math.round(cv.clientHeight * dpr), g = cv.getContext('2d');
   g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
   const P = mixPreviewDecks(), info = $('#mixInfo');
-  if (!P) { g.fillStyle = '#7c8796'; g.font = `${Math.round(H * 0.16)}px system-ui`; g.fillText('Activa AUTO o carga la siguiente canción para ver la mezcla', 10, H / 2); if (info) info.textContent = ''; return; }
+  if (!P) { g.fillStyle = '#7c8796'; g.font = `${Math.round(clamp(H * 0.3, 9 * dpr, 12 * dpr))}px system-ui`; g.textBaseline = 'middle'; g.fillText('Próxima mezcla: activa AUTO o carga la siguiente canción', 8, H / 2); g.textBaseline = 'alphabetic'; if (info) info.textContent = ''; return; }
   const { cur, nxt, mx } = P, span = Math.max(20, mx.dur * 2.5), h2 = H / 2, mid = W * 0.55, pxs = W / span;
   const seg = (d, t0, t1, y) => { const D = d.duration || 1, img = d.waveImg, sx = clamp(t0 / D, 0, 1) * img.width, sw = Math.max(1, (clamp(t1 / D, 0, 1) - clamp(t0 / D, 0, 1)) * img.width), x0 = (Math.max(t0, 0) - t0) * pxs; g.drawImage(img, sx, 0, sw, img.height, x0, y + 2, sw / img.width * D * pxs, h2 - 4); };
   const outEnd = cur.end, fadeOut = outEnd - mx.dur, curT0 = fadeOut - mid / pxs;
@@ -1950,9 +1950,9 @@ function drawMixPreview() {
   g.fillStyle = '#ff3b4f'; g.fillRect((outEnd - curT0) * pxs - 1, 0, 3, h2);
   g.fillStyle = '#35d07f'; g.fillRect(fx - 1, h2, 3, h2);
   if (cur.time > curT0) { g.fillStyle = '#fff'; g.fillRect((cur.time - curT0) * pxs, 0, 2, h2); }
-  g.font = `600 ${Math.round(H * 0.13)}px system-ui`; g.fillStyle = '#fff';
-  g.fillText(`${cur.id} ▸ sale: ${trunc(g, cur.track.title, W * 0.35)}`, 6, h2 * 0.32); g.fillText(`${nxt.id} ▸ entra: ${trunc(g, nxt.track.title, W * 0.35)}`, 6, h2 + h2 * 0.32);
-  if (info) info.textContent = `Fusión: ${$('#amType').querySelector(`option[value="${mx.type}"]`).textContent} · ${mx.dur} s · sale en ${fmtT(fadeOut)} · entra en ${fmtT(nxt.inPt)}`;
+  g.font = `600 ${Math.round(clamp(H * 0.24, 8 * dpr, 12 * dpr))}px system-ui`; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 3;
+  g.fillText(`${cur.id} ▸ sale: ${trunc(g, cur.track.title, W * 0.4)}`, 5, h2 * 0.72); g.fillText(`${nxt.id} ▸ entra: ${trunc(g, nxt.track.title, W * 0.4)}`, 5, h2 + h2 * 0.72); g.shadowBlur = 0;
+  if (info) info.textContent = `${$('#amType').querySelector(`option[value="${mx.type}"]`).textContent} ${mx.dur}s · sale ${fmtT(fadeOut)} · entra ${fmtT(nxt.inPt)}`;
 }
 {
   const cv = () => $('#mixCanvas');

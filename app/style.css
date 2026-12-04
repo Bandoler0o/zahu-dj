@@ -477,3 +477,18 @@ body.m-music #screenWrap>video{display:none}
 @media (max-height:840px){ .plat .pk .knob svg{width:30px;height:30px} .sk{grid-template-columns:40px} }
 #screenWrap>#eng{display:none;z-index:2}
 body.m-music #screenWrap>#eng{display:block}
+
+/* próxima mezcla en la barra superior */
+#mixPrev{display:flex;gap:6px;align-items:center;padding:0;border:0;min-width:0;flex:1 1 520px;max-width:640px}
+#mixCanvas{flex:1;min-width:180px;height:36px;border-radius:5px}
+.mixside{display:flex;flex-direction:column;gap:2px;width:190px;flex:none}
+#mixInfo{font-size:9.5px;margin:0}
+.mixctl{margin:0;font-size:9.5px}.mixctl select{font-size:10px;padding:0 2px}.mixctl input{width:56px}
+#top{gap:8px}
+@media (max-width:1400px){ .mixside{width:150px} #outName{display:none} }
+#top>*{flex:none}
+#top #mixPrev{flex:1 1 360px;min-width:200px}
+#top .sp{flex:0 1 0}
+#btnSess{max-width:150px}
+@media (max-width:1500px){ #topVU{display:none} }
+@media (max-width:1350px){ .mixside{width:130px} #clock{font-size:13px;padding:2px 5px} }
