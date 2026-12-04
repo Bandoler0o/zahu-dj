@@ -1,6 +1,23 @@
-# ZAHU DJ 1.1
+# ZAHU DJ 1.2
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
+
+## Novedades de la 1.2
+- **Aspecto de mesa real:** chasis con biseles y tornillos, platos grandes con el tempo en el borde y pads de goma iluminados (modos **HOT CUE**, **AUTO LOOP**, **ROLL** y **SAMPLER**), como una controladora.
+- **Mezclador central:** canales A y B con perillas, faders con tapa de aluminio y vúmetros LED estéreo con marca de pico.
+- **Master:** vúmetros de **aguja** (izquierdo, derecho y compresión), perilla de **ganancia general de −15 a +15 dB** para todas las canciones, **compresor** y **limitador**, más graves, medios y agudos.
+- **Perillas 3D** con falda, cuerpo moleteado y tapa de aluminio.
+- **Brazo plateado brillante** y discos con el nombre **ZAHU DJ**. En Ajustes se cambian los colores de los discos, de las luces y del nombre.
+- **🎛 Plugins del master:** 4 ranuras con compresor de bus, maximizador, ecualizador paramétrico, realce de graves, excitador, reverb, delay al ritmo, chorus, flanger e imagen estéreo.
+- **Todo se guarda al cerrar:** canciones cargadas, posición, perillas, faders, plugins y ajustes. Al abrir, todo vuelve igual y las canciones reproducidas recuperan su color original.
+- **Más rápido:** el análisis, las carátulas y el escaneo de carpetas se guardan en el disco, así que la segunda vez cargan al instante. Los discos giran más fluido.
+- **Inicio y final** guardados para siempre, también al moverlos desde la vista de mezcla.
+- **Automix con vista de la próxima mezcla:** se ve el final de la canción que sale y el principio de la que entra, con la zona de fusión. Se arrastra para decidir dónde sale y dónde entra, y cada mezcla puede tener su propio tipo y duración. El crossfader se mueve durante toda la fusión y el tempo vuelve a 0 después.
+- **Biblioteca:** columnas que se mueven arrastrándolas y columnas nuevas (álbum, género, año, tamaño, volumen, veces reproducida, carpeta, ruta). La **fecha** es por defecto la de la **carpeta** que contiene el archivo, y se puede cambiar en Ajustes.
+- **Separación desplegable** para ganar espacio, y un **divisor arrastrable** entre la mesa y la biblioteca.
+- **Texto en pantalla con logo** (PNG, JPG, SVG, GIF animado o WEBP) en la posición y el tamaño que quieras.
+- **Ajustes en pestañas:** audio, mezcla y automix, platos y aspecto, biblioteca, IA y atajos.
+- Logo nuevo con el nombre de la aplicación.
 
 ## Novedades de la 1.1
 - **Tono:** perilla de −10 a +10 semitonos que muestra la nota resultante, botón **♪=** para igualar el tono al otro plato y selector **🎼** para poner todas las canciones en el mismo tono (o igual al otro plato).

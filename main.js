@@ -76,8 +76,10 @@ let scanCount = 0;
 async function scan(dir, depth = 0) {
   const node = { name: path.basename(dir) || dir, path: dir, dirs: [], files: [] };
   if (depth > 8 || scanCount > 60000) return node;
-  let ents;
+  let ents, dmt = 0;
   try { ents = await fsp.readdir(dir, { withFileTypes: true }); } catch { return node; }
+  try { dmt = (await fsp.stat(dir)).mtimeMs; } catch { }
+  node.mtime = dmt;
   for (const e of ents) {
     if (e.name.startsWith('.') || e.name.startsWith('$')) continue;
     const p = path.join(dir, e.name);
@@ -87,7 +89,7 @@ async function scan(dir, depth = 0) {
     } else if (MEDIA_EXT.has(extOf(e.name))) {
       try {
         const st = await fsp.stat(p);
-        node.files.push({ name: e.name, path: p, size: st.size, mtime: st.mtimeMs, ctime: st.birthtimeMs || st.ctimeMs });
+        node.files.push({ name: e.name, path: p, size: st.size, mtime: st.mtimeMs, ctime: st.birthtimeMs || st.ctimeMs, dmtime: dmt });
         scanCount++;
       } catch { /* ignorar */ }
     }
@@ -134,13 +136,13 @@ function setupIpc() {
     if (r.canceled) return [];
     const out = [];
     for (const p of r.filePaths) {
-      try { const st = await fsp.stat(p); out.push({ name: path.basename(p), path: p, size: st.size, mtime: st.mtimeMs }); } catch { }
+      try { const st = await fsp.stat(p), ds = await fsp.stat(path.dirname(p)); out.push({ name: path.basename(p), path: p, size: st.size, mtime: st.mtimeMs, ctime: st.birthtimeMs, dmtime: ds.mtimeMs }); } catch { }
     }
     return out;
   });
   ipcMain.handle('scan-folder', async (_e, p) => { scanCount = 0; return scan(p); });
   ipcMain.handle('stat', async (_e, p) => {
-    try { const st = await fsp.stat(p); return { isDir: st.isDirectory(), size: st.size, mtime: st.mtimeMs, name: path.basename(p) }; }
+    try { const st = await fsp.stat(p); let dm = 0; try { dm = (await fsp.stat(path.dirname(p))).mtimeMs; } catch { } return { isDir: st.isDirectory(), size: st.size, mtime: st.mtimeMs, ctime: st.birthtimeMs, dmtime: dm, name: path.basename(p) }; }
     catch { return null; }
   });
   ipcMain.handle('read-text', async (_e, p) => { try { return await fsp.readFile(p, 'utf8'); } catch { return null; } });
