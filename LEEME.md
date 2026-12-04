@@ -1,6 +1,14 @@
-# ZAHU DJ 1.2
+# ZAHU DJ 1.3
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
+
+## Novedades de la 1.3
+- **Modo Vídeo:** el vídeo vuelve a verse grande en el centro. El mezclador se pliega solo; con el botón 🎚 se muestra u oculta.
+- **Modo Música:** no se muestra vídeo. El centro funciona como la pantalla de una controladora, con las ondas ampliadas de los dos platos desplazándose, la carátula, el BPM, el tono, el tiempo que queda y lo que viene a continuación en la lista.
+- **⧉ Pantalla externa** como en la 1.1, con el botón a la vista. Si un vídeo no llega a la ventana, se dibuja directamente para que nunca se quede en negro.
+- **Platos tipo jog**, como la controladora de la foto: tapa negra, aro plateado, aro moleteado y LEDs que marcan el progreso. El **FILTRO** y el **TONO** están sobre cada plato. El giradiscos con brazo sigue disponible en Ajustes → Platos y aspecto.
+- **💾 Sesiones:** guardar, guardar como, abrir, exportar a archivo `.zahu` e importar.
+- Al abrir la aplicación, las canciones reproducidas vuelven a su color original.
 
 ## Novedades de la 1.2
 - **Aspecto de mesa real:** chasis con biseles y tornillos, platos grandes con el tempo en el borde y pads de goma iluminados (modos **HOT CUE**, **AUTO LOOP**, **ROLL** y **SAMPLER**), como una controladora.
