@@ -9,6 +9,7 @@ Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), 
 - **Platos tipo jog**, como la controladora de la foto: tapa negra, aro plateado, aro moleteado y LEDs que marcan el progreso. El **FILTRO** y el **TONO** están sobre cada plato. El giradiscos con brazo sigue disponible en Ajustes → Platos y aspecto.
 - **💾 Sesiones:** guardar, guardar como, abrir, exportar a archivo `.zahu` e importar.
 - Al abrir la aplicación, las canciones reproducidas vuelven a su color original.
+- **1.3.1:** la vista de la próxima mezcla está ahora en la barra superior, junto a REC y Ajustes, para que la lista de reproducción se vea entera.
 
 ## Novedades de la 1.2
 - **Aspecto de mesa real:** chasis con biseles y tornillos, platos grandes con el tempo en el borde y pads de goma iluminados (modos **HOT CUE**, **AUTO LOOP**, **ROLL** y **SAMPLER**), como una controladora.
