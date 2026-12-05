@@ -10,6 +10,7 @@ Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), 
 - **💾 Sesiones:** guardar, guardar como, abrir, exportar a archivo `.zahu` e importar.
 - Al abrir la aplicación, las canciones reproducidas vuelven a su color original.
 - **1.3.1:** la vista de la próxima mezcla está ahora en la barra superior, junto a REC y Ajustes, para que la lista de reproducción se vea entera.
+- **1.3.2:** los vúmetros de aguja se pliegan con el botón **▾ VÚMETROS** del mezclador. Al plegarlos, el mezclador se compacta y el vídeo se ve casi el doble de grande. En modo Vídeo vienen plegados de serie; se recuerda por modo.
 
 ## Novedades de la 1.2
 - **Aspecto de mesa real:** chasis con biseles y tornillos, platos grandes con el tempo en el borde y pads de goma iluminados (modos **HOT CUE**, **AUTO LOOP**, **ROLL** y **SAMPLER**), como una controladora.
