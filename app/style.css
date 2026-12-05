@@ -492,3 +492,11 @@ body.m-music #screenWrap>#eng{display:block}
 #btnSess{max-width:150px}
 @media (max-width:1500px){ #topVU{display:none} }
 @media (max-width:1350px){ .mixside{width:130px} #clock{font-size:13px;padding:2px 5px} }
+
+/* v1.3.2 vúmetros plegables */
+#btnVuFold{display:block;width:100%;padding:1px 4px;font-size:9px;letter-spacing:.12em;font-weight:700;color:#ffb21e;background:linear-gradient(#1b1d22,#111216);border:1px solid #2b2e35;border-radius:4px;cursor:pointer;text-align:left}
+#btnVuFold:hover{border-color:#ffb21e}
+#mixer.vufold #needleVU{display:none}
+#mixer.vufold .sk{grid-template-columns:repeat(2,44px)}
+#mixer.vufold .chf .volwrap{min-height:70px}
+#mixer.vufold .mmaster .mrow{flex-wrap:nowrap}

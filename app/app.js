@@ -48,7 +48,7 @@ const settings = Object.assign({
   colorA: '#2f9bff', colorB: '#ff3d57', lightOn: true, vfit: 'cover',
   msg: { text: '', show: false, target: 'both', pos: 'bottom', scroll: true, size: 7, color: '#ffffff', box: true, logoPos: 'tr', logoSize: 18 },
   globalGain: 0, compAmt: 0, limitCeil: -0.8, platColorA: '#0b0b0b', platColorB: '#0b0b0b', nameColor: '#ffffff', dateSrc: 'folder',
-  platStyle: 'jog', mixFold: { music: false, video: true }, sessName: '',
+  platStyle: 'jog', mixFold: { music: false, video: true }, vuFold: { music: false, video: true }, sessName: '',
   tempoBack: true, defRange: 8, stemsOpen: false, stageFrac: 0.66, padMode: { A: 'hot', B: 'hot' },
   rack: [{ type: 'none', on: true, p: [] }, { type: 'none', on: true, p: [] }, { type: 'none', on: true, p: [] }, { type: 'none', on: true, p: [] }]
 }, store.get('settings', {}));
@@ -2602,7 +2602,9 @@ async function main() {
   $('#xfCurve').value = settings.xfCurve; $('#xfCurve').onchange = e => { settings.xfCurve = e.target.value; saveSettings(); setXF(XF.v); };
   $('#btnMic').onclick = toggleMic; $('#btnTalk').onclick = () => setTalk(!talk);
   // modo música / vídeo
-  const applyFold = () => { $('#center').classList.toggle('fold', !!settings.mixFold[settings.mode]); $('#btnMixFold').classList.toggle('on', !settings.mixFold[settings.mode]); document.body.classList.toggle('m-music', settings.mode === 'music'); document.body.classList.toggle('m-video', settings.mode === 'video'); };
+  const applyFold = () => { $('#center').classList.toggle('fold', !!settings.mixFold[settings.mode]); $('#btnMixFold').classList.toggle('on', !settings.mixFold[settings.mode]); document.body.classList.toggle('m-music', settings.mode === 'music'); document.body.classList.toggle('m-video', settings.mode === 'video'); if (typeof applyVuFold === 'function') applyVuFold(); };
+  const applyVuFold = () => { if (!settings.vuFold) settings.vuFold = { music: false, video: true }; const f = !!settings.vuFold[settings.mode]; $('#mixer').classList.toggle('vufold', f); $('#btnVuFold').textContent = (f ? '▸' : '▾') + ' VÚMETROS'; };
+  $('#btnVuFold').onclick = () => { if (!settings.vuFold) settings.vuFold = { music: false, video: true }; settings.vuFold[settings.mode] = !settings.vuFold[settings.mode]; saveSettings(); applyVuFold(); };
   $('#btnMixFold').onclick = () => { settings.mixFold[settings.mode] = !settings.mixFold[settings.mode]; saveSettings(); applyFold(); };
   const setMode = m => { settings.mode = m; saveSettings(); applyFold(); $$('#modeSw button').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); $('#typeF').value = m === 'video' ? 'video' : 'all'; refreshList(); };
   $$('#modeSw button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
