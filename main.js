@@ -276,6 +276,40 @@ function assetFor(rel, kind) {
   const re = kind === 'instalador' ? /Instalador.*\.exe$/i : kind === 'portable' ? /Portable.*\.exe$/i : new RegExp('-' + process.arch + '\\.dmg$', 'i');
   return (rel.assets || []).find(a => re.test(a.name));
 }
+// Mac: sustituir la app por la nueva sin certificado de Apple (copia directa en Aplicaciones)
+function macBundle() {
+  if (process.platform !== 'darwin') return null;
+  const b = path.resolve(process.execPath, '..', '..', '..');
+  if (!/\.app$/.test(b) || b.startsWith('/Volumes/') || b.includes('/AppTranslocation/')) return null;
+  try { fs.accessSync(path.dirname(b), fs.constants.W_OK); fs.accessSync(b, fs.constants.W_OK); return b; } catch { return null; }
+}
+async function macReplace(dmg) {
+  const b = macBundle(); if (!b) throw new Error('La app no está en una carpeta donde se pueda sustituir (debe estar en Aplicaciones).');
+  const work = path.join(app.getPath('temp'), 'zahu-dj-act-' + Date.now()), mnt = path.join(work, 'disco');
+  fs.mkdirSync(mnt, { recursive: true });
+  await new Promise((res, rej) => { const p = spawn('/usr/bin/hdiutil', ['attach', '-nobrowse', '-noautoopen', '-noverify', '-mountpoint', mnt, dmg]); let err = ''; p.stderr.on('data', d => err += d); p.on('error', rej); p.on('close', c => c === 0 ? res() : rej(new Error('No se pudo abrir el .dmg: ' + err.slice(-300)))); });
+  const nw = fs.readdirSync(mnt).find(n => /\.app$/.test(n));
+  if (!nw) throw new Error('El .dmg no contiene la aplicación.');
+  const q = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+  const src = path.join(mnt, nw), old = b + '.anterior', log = path.join(work, 'registro.txt');
+  const sh = `#!/bin/bash
+exec >${q(log)} 2>&1
+while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done
+sleep 0.5
+rm -rf ${q(old)}
+if mv ${q(b)} ${q(old)} && /usr/bin/ditto ${q(src)} ${q(b)}; then
+  rm -rf ${q(old)}
+else
+  rm -rf ${q(b)}; mv ${q(old)} ${q(b)}
+fi
+/usr/bin/xattr -dr com.apple.quarantine ${q(b)} 2>/dev/null
+/usr/bin/hdiutil detach ${q(mnt)} -quiet -force
+/usr/bin/open ${q(b)}
+`;
+  const scr = path.join(work, 'actualizar.sh');
+  fs.writeFileSync(scr, sh, { mode: 0o755 });
+  spawn('/bin/bash', [scr], { detached: true, stdio: 'ignore' }).unref();
+}
 let updBusy = false;
 async function checkUpdates(win, manual) {
   const kind = installKind();
@@ -293,12 +327,12 @@ async function checkUpdates(win, manual) {
     const st = updState(); if (!manual && st.skip === ver) return { ok: true };
     const notes = String(rel.body || '').split(/##\s*Descargas/i)[0].replace(/[#*`|]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1200);
     const how = kind === 'instalador' ? 'Se descargará y se abrirá el instalador. Tus ajustes, listas, sesiones y puntos de entrada y salida se conservan.'
-      : kind === 'mac' ? 'Se descargará y se abrirá el .dmg: arrastra ZAHU DJ a Aplicaciones y elige «Reemplazar». Tus ajustes y listas se conservan.'
+      : kind === 'mac' ? (macBundle() ? 'Se descargará e instalará sola; ZAHU DJ se reiniciará. Tus ajustes y listas se conservan.' : 'Se descargará y se abrirá el .dmg: arrastra ZAHU DJ a Aplicaciones y elige «Reemplazar». (Para que se instale sola, ZAHU DJ tiene que estar en la carpeta Aplicaciones.) Tus ajustes y listas se conservan.')
         : 'Se descargará la nueva versión portable en tu carpeta Descargas.';
     const r = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización de ZAHU DJ', message: `Hay una versión nueva de ZAHU DJ: ${ver}  (tienes la ${cur})`, detail: (notes ? notes + '\n\n' : '') + how, buttons: ['Actualizar ahora', 'Más tarde', 'No avisar de esta versión'], defaultId: 0, cancelId: 1, noLink: true });
     if (r.response === 2) { st.skip = ver; saveUpdState(st); return { ok: true }; }
     if (r.response !== 0) return { ok: true };
-    const dir = kind === 'instalador' ? path.join(app.getPath('temp'), 'zahu-dj-actualizacion') : app.getPath('downloads');
+    const dir = kind === 'instalador' || (kind === 'mac' && macBundle()) ? path.join(app.getPath('temp'), 'zahu-dj-actualizacion') : app.getPath('downloads');
     fs.mkdirSync(dir, { recursive: true });
     const dest = path.join(dir, asset.name), send = p => { if (!win.isDestroyed()) { win.setProgressBar(p / 100); win.webContents.send('update-progress', { pct: p, ver }); } };
     try { if (!fs.existsSync(dest) || fs.statSync(dest).size !== asset.size) await downloadTo(asset.browser_download_url, dest, send); }
@@ -308,6 +342,12 @@ async function checkUpdates(win, manual) {
       const q = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización lista', message: `ZAHU DJ ${ver} está descargado.`, detail: 'ZAHU DJ se cerrará (guardando todo) y se abrirá el instalador. Sigue los pasos del instalador (se instala encima de la anterior) y al terminar deja marcada la casilla para abrir ZAHU DJ.', buttons: ['Instalar ahora', 'Después'], defaultId: 0, cancelId: 1, noLink: true });
       if (q.response === 0) { spawn(dest, [], { detached: true, stdio: 'ignore' }).unref(); setTimeout(() => app.quit(), 400); }
       else shell.showItemInFolder(dest);
+    } else if (kind === 'mac' && macBundle()) {
+      const q = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización lista', message: `ZAHU DJ ${ver} está descargado.`, detail: 'ZAHU DJ se cerrará (guardando todo), se cambiará por la versión nueva y se volverá a abrir solo en unos segundos.', buttons: ['Instalar y reiniciar', 'Después'], defaultId: 0, cancelId: 1, noLink: true });
+      if (q.response !== 0) return { ok: true };
+      try { await macReplace(dest); setTimeout(() => app.quit(), 300); return { ok: true }; }
+      catch (e) { await dialog.showMessageBox(win, { type: 'warning', title: 'Actualización', message: 'No se pudo instalar automáticamente.', detail: e.message + '\n\nSe abrirá el .dmg para instalarla a mano.' }); }
+      await shell.openPath(dest);
     } else if (kind === 'mac') {
       await shell.openPath(dest);
       const q = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización lista', message: `Se ha abierto ZAHU DJ ${ver}.`, detail: 'En la ventana que se ha abierto, arrastra ZAHU DJ a la carpeta Aplicaciones y elige «Reemplazar». Para eso, primero cierra esta versión.', buttons: ['Cerrar ZAHU DJ ahora', 'Después'], defaultId: 0, cancelId: 1, noLink: true });

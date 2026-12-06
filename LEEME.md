@@ -3,6 +3,7 @@
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
 ## Novedades de la 1.4
+- **1.4.3 · Mac se actualiza solo:** cuando hay versión nueva, ZAHU DJ la descarga, se cierra, se cambia por la nueva y se vuelve a abrir. ZAHU DJ tiene que estar en la carpeta **Aplicaciones**; si no, se abre el .dmg como antes.
 - **1.4.2 · Karaoke mejorado:**
   - **Mejor sincronía:** descuenta el retraso con el que el sonido llega a los altavoces, y el relleno avanza según las sílabas de cada palabra.
   - Al transcribir con IA, primero separa la voz, así la escucha sin la música; los tiempos y las palabras salen mucho más precisos.
