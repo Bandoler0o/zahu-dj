@@ -132,7 +132,7 @@ class ZahuPitch extends AudioWorkletProcessor {
 registerProcessor('zahu-pitch', ZahuPitch);
 // Separador espectral: detecta lo que suena centrado y en fase (voz principal) en cada frecuencia
 class ZahuSep extends AudioWorkletProcessor {
-  static get parameterDescriptors(){ return ['voz','coros','inst','bajo'].map(n=>({name:n, defaultValue:1, minValue:0, maxValue:2, automationRate:'k-rate'})).concat([{name:'clean', defaultValue:0, minValue:0, maxValue:1, automationRate:'k-rate'}]); }
+  static get parameterDescriptors(){ return ['voz','coros','inst','bajo'].map(n=>({name:n, defaultValue:1, minValue:0, maxValue:2, automationRate:'k-rate'})).concat([{name:'clean', defaultValue:0, minValue:0, maxValue:1, automationRate:'k-rate'},{name:'viz', defaultValue:0, minValue:0, maxValue:1, automationRate:'k-rate'}]); }
   constructor(){ super(); const N=this.N=2048, H=this.H=512, B=N/2+1; this.rover=N-H;
     this.win=new Float32Array(N); for(let i=0;i<N;i++) this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
     this.inL=new Float32Array(N); this.inR=new Float32Array(N); this.oL=new Float32Array(N); this.oR=new Float32Array(N);
@@ -153,7 +153,7 @@ class ZahuSep extends AudioWorkletProcessor {
     for(let size=2; size<=N; size<<=1){ const half=size>>1, step=N/size;
       for(let i=0;i<N;i+=size){ for(let j=0,k=0;j<half;j++,k+=step){ const c=this.cs[k], s=inv?-this.sn[k]:this.sn[k], a=i+j, b=a+half;
         const tr=re[b]*c-im[b]*s, ti=re[b]*s+im[b]*c; re[b]=re[a]-tr; im[b]=im[a]-ti; re[a]+=tr; im[a]+=ti; } } } }
-  frame(v,c,ins,b,cl){ const N=this.N, H=this.H, B=N/2+1, w=this.win, rl=this.rl, il=this.il, rr=this.rr, ir=this.ir;
+  frame(v,c,ins,b,cl,viz){ const N=this.N, H=this.H, B=N/2+1, w=this.win, rl=this.rl, il=this.il, rr=this.rr, ir=this.ir;
     for(let i=0;i<N;i++){ rl[i]=this.inL[i]*w[i]; il[i]=0; rr[i]=this.inR[i]*w[i]; ir[i]=0; }
     this.fft(rl,il,false); this.fft(rr,ir,false);
     const sepOn = v!==1||c!==1||ins!==1||b!==1, pw=this.pw;
@@ -175,7 +175,8 @@ class ZahuSep extends AudioWorkletProcessor {
       for(let k=1;k<B-1;k++){ const sm=0.25*g[k-1]+0.5*g[k]+0.25*g[k+1]; gs[k]= sm>gs[k] ? gs[k]+(sm-gs[k])*0.7 : gs[k]+(sm-gs[k])*0.35; }
       for(let k=0;k<B;k++){ const q=gs[k]; rl[k]*=q; il[k]*=q; rr[k]*=q; ir[k]*=q; }
     }
-    if(sepOn){
+    let Ev=0,Ec=0,Ei=0,Eb=0;
+    if(sepOn||viz){
       const ms=this.ms, mt=this.mt, pp=this.pp, vw=this.vw;
       // golpes de batería: subida brusca de energía en muchas frecuencias a la vez → no es voz
       let up=0, tot=0; for(let k=this.kb;k<=this.k2;k++){ tot++; if(pw[k]>pp[k]*4) up++; }
@@ -192,14 +193,16 @@ class ZahuSep extends AudioWorkletProcessor {
       const over = v<1 ? 1+0.5*(1-v) : 1;
       for(let k=0;k<B;k++){
         const Lr=rl[k], Li=il[k], Rr=rr[k], Ri=ir[k];
-        if(k<this.kb){ rl[k]=Lr*b; il[k]=Li*b; rr[k]=Rr*b; ir[k]=Ri*b; continue; }
-        if(k>this.k2+3){ rl[k]=Lr*ins; il[k]=Li*ins; rr[k]=Rr*ins; ir[k]=Ri*ins; continue; }
+        if(k<this.kb){ Eb+=Lr*Lr+Li*Li+Rr*Rr+Ri*Ri; rl[k]=Lr*b; il[k]=Li*b; rr[k]=Rr*b; ir[k]=Ri*b; continue; }
+        if(k>this.k2+3){ Ei+=Lr*Lr+Li*Li+Rr*Rr+Ri*Ri; rl[k]=Lr*ins; il[k]=Li*ins; rr[k]=Rr*ins; ir[k]=Ri*ins; continue; }
         const sm=k>0&&k<B-1 ? 0.25*ms[k-1]+0.5*ms[k]+0.25*ms[k+1] : ms[k], m=Math.min(1, sm*over);
         const Cr=m*(Lr+Rr)*0.5, Ci=m*(Li+Ri)*0.5, aLr=Lr-Cr, aLi=Li-Ci, aRr=Rr-Cr, aRi=Ri-Ci;
         const mr=(aLr+aRr)*0.5, mi=(aLi+aRi)*0.5, sr=(aLr-aRr)*0.5, si=(aLi-aRi)*0.5;
+        Ev+=2*(Cr*Cr+Ci*Ci); Ei+=2*(mr*mr+mi*mi); Ec+=2*(sr*sr+si*si);
         rl[k]=v*Cr+ins*mr+c*sr; il[k]=v*Ci+ins*mi+c*si; rr[k]=v*Cr+ins*mr-c*sr; ir[k]=v*Ci+ins*mi-c*si;
       }
     } else this.pp.set(pw);
+    if(viz && (this.vc=(this.vc||0)+1)%4===0){ const n=1/(this.N*this.N); this.port.postMessage({voz:Math.sqrt(Ev*n),coros:Math.sqrt(Ec*n),instr:Math.sqrt(Ei*n),bajo:Math.sqrt(Eb*n)}); }
     for(let k=1;k<N/2;k++){ rl[N-k]=rl[k]; il[N-k]=-il[k]; rr[N-k]=rr[k]; ir[N-k]=-ir[k]; }
     this.fft(rl,il,true); this.fft(rr,ir,true);
     const sc=1/(N*1.5);
@@ -210,11 +213,11 @@ class ZahuSep extends AudioWorkletProcessor {
   process(ins, outs, P){
     const inp=ins[0], out=outs[0], n=out[0].length;
     if(!inp || !inp.length){ for(const o of out) o.fill(0); return true; }
-    const i0=inp[0], i1=inp[1]||inp[0], N=this.N, H=this.H, lat=N-H, v=P.voz[0], c=P.coros[0], ins_=P.inst[0], b=P.bajo[0], cl=P.clean[0];
+    const i0=inp[0], i1=inp[1]||inp[0], N=this.N, H=this.H, lat=N-H, v=P.voz[0], c=P.coros[0], ins_=P.inst[0], b=P.bajo[0], cl=P.clean[0], vz=P.viz[0]>0.5;
     for(let s=0;s<n;s++){
       this.inL[this.rover]=i0[s]; this.inR[this.rover]=i1[s];
       out[0][s]=this.oL[this.rover-lat]; if(out[1]) out[1][s]=this.oR[this.rover-lat];
-      if(++this.rover>=N){ this.rover=lat; this.frame(v,c,ins_,b,cl); }
+      if(++this.rover>=N){ this.rover=lat; this.frame(v,c,ins_,b,cl,vz); }
     }
     return true;
   }
@@ -227,7 +230,7 @@ let workletOK = false;
 let mEq, mast, agcG, anPre, agcDb = 0, agcEma = -60, globalG, mComp, mCompMk, rackIn, rackOut;
 const LEVEL_TARGET = -14;
 async function initAudio() {
-  ctx = new AudioContext({ latencyHint: 'playback' });
+  ctx = new AudioContext({ latencyHint: settings.latency || 'playback' });
   for (const url of ['worklets.js', () => URL.createObjectURL(new Blob([PITCH_WORKLET], { type: 'application/javascript' }))]) {
     try { await ctx.audioWorklet.addModule(typeof url === 'function' ? url() : url); workletOK = true; break; } catch (e) { /* probar el siguiente */ }
   }
@@ -420,7 +423,7 @@ function agcTick() {
   const db = 10 * Math.log10(ms + 1e-12) - agcDb;
   let want = 0;
   if (settings.levelOn && settings.sound !== 'natural') {
-    if (db > -45) { agcEma += (db - agcEma) * 0.012; want = clamp(LEVEL_TARGET - agcEma, -6, 6); } else want = agcDb;
+    if (db > -45) { agcEma += (db - agcEma) * 0.012; want = clamp(LEVEL_TARGET + (settings.levelOff || 0) - agcEma, -6, 6); } else want = agcDb;
   } else agcEma = -60;
   agcDb += clamp(want - agcDb, -0.03, 0.03);
   agcG.gain.setTargetAtTime(Math.pow(10, agcDb / 20), ctx.currentTime, 0.05);
@@ -455,9 +458,9 @@ class Deck {
     this.src.connect(this.srcG); this.srcG.connect(this.input);
     // separación sin IA (separador espectral) — solo se activa si mueves los deslizadores
     this.sepOut = c.createGain(); this.byp = c.createGain(); this.net = stereoGain(); this.net.gain.value = 0;
-    this.input.connect(this.byp); this.byp.connect(this.sepOut); this.input.connect(this.net);
+    this.input.connect(this.byp); this.byp.connect(this.sepOut);
     this.sep = workletOK ? new AudioWorkletNode(c, 'zahu-sep', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }) : null;
-    if (this.sep) { this.net.connect(this.sep); this.sep.connect(this.sepOut); }
+    if (this.sep) { this.input.connect(this.sep); this.sep.connect(this.net); this.net.connect(this.sepOut); this.sep.port.onmessage = e => { this.sepLv = e.data; }; } else this.input.connect(this.net), this.net.connect(this.sepOut);
     // cadena: tono → ganancia → EQ → filtro → volumen → automix → crossfader
     this.pitch = workletOK ? new AudioWorkletNode(c, 'zahu-pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }) : c.createGain();
     this.trim = c.createGain();
@@ -506,7 +509,7 @@ class Deck {
     if (isFinite(this.duration) && this.duration) { (meta[t.id] ||= {}).dur = this.duration; metaDirty = true; }
     this.el.currentTime = this.inPt;
     this.status(''); this.updTitle(); renderMarks();
-    if (settings.skin === 'classic' && !vidOn() && t.kind === 'video') toast('Es un vídeo: pulsa 📺 VÍDEO (arriba) para verlo.', 4000);
+    if (settings.skin === 'classic' && !vidOn() && t.kind === 'video') toast('Es un vídeo: pulsa 📺 VÍDEO (arriba) para verlo en el centro.', 4000);
     this.analyze(tok); this.loadLyrics(tok);
     return true;
   }
@@ -542,6 +545,11 @@ class Deck {
       const txt = await host.readText(base + '.lrc');
       if (txt) ly = parseLRC(txt);
     }
+    if (!ly && host) {
+      const dir = await letrasDir(), sep = host.platform === 'win32' ? '\\' : '/';
+      if (dir) for (const n of [lrcName(t), lrcBaseName(t)]) { const txt = await host.readText(dir + sep + n); if (txt) { ly = parseLRC(txt); break; } }
+    }
+    if (ly && ly.lines && ly.lines.length && !store.get('lyr:' + t.id, null)) store.set('lyr:' + t.id, ly);
     if (tok === this.loadToken && ly && ly.lines && ly.lines.length) { this.lyrics = ly; this.status('Letra cargada 🎤'); setTimeout(() => this.status(''), 2000); }
   }
   play() {
@@ -571,7 +579,7 @@ class Deck {
   }
   applyNorm(loud) {
     if (loud === undefined) loud = (this.analysis && this.analysis.loud) ?? (this.track && meta[this.track.id] && meta[this.track.id].loud);
-    const nat = settings.sound === 'natural', db = settings.levelOn && isFinite(loud) ? clamp(LEVEL_TARGET - loud, -12, nat ? 6 : 9) : 0, dyn = settings.levelOn && !nat;
+    const nat = settings.sound === 'natural', db = settings.levelOn && isFinite(loud) ? clamp(LEVEL_TARGET + (settings.levelOff || 0) - loud, -24, (nat ? 6 : 9) + Math.max(0, settings.levelOff || 0)) : 0, dyn = settings.levelOn && !nat;
     this.normDb = db; const now = ctx.currentTime; this.norm.gain.setTargetAtTime(Math.pow(10, db / 20), now, 0.08);
     this.dynDry.gain.setTargetAtTime(dyn ? 0 : 1, now, 0.05); this.dynWet.gain.setTargetAtTime(dyn ? 1 : 0, now, 0.05);
   }
@@ -627,7 +635,7 @@ class Deck {
       this.ui.kara.classList.toggle('on', v.voz === 0);
     }
   }
-  setClean(v) { this.cleanAmt = clamp(Math.round(v), 0, 100); this.applyStems(); if (this.ui && this.ui.cln) { this.ui.cln.input.value = this.cleanAmt; this.ui.cln.em.textContent = this.cleanAmt; } if (this.onClean) this.onClean(this.cleanAmt); }
+  setClean(v) { this.cleanAmt = clamp(Math.round(v), 0, 100); if (this.cleanAmt) this._lastClean = this.cleanAmt; this.applyStems(); if (this.ui && this.ui.cln) { this.ui.cln.input.value = this.cleanAmt; this.ui.cln.em.textContent = this.cleanAmt; } if (this.ui && this.ui.nz) { this.ui.nz.classList.toggle('on', this.cleanAmt > 0); this.ui.nz.textContent = this.cleanAmt > 0 ? '🔇 RUIDO ' + this.cleanAmt : '🔇 RUIDO'; } if (this.onClean) this.onClean(this.cleanAmt); }
   async useStems(paths) {
     this.clearStems();
     const mk = p => { const a = document.createElement('audio'); a.preload = 'auto'; a.src = mediaURL(p); const s = ctx.createMediaElementSource(a); const g = ctx.createGain(); s.connect(g); return { a, g, s }; };
@@ -977,8 +985,15 @@ function toLRC(ly, t) {
   const head = (t ? `[ti:${t.title}]\n[ar:${t.artist}]\n[re:ZAHU DJ]\n` : '') + (ly.offset ? `[offset:${Math.round(ly.offset * 1000)}]\n` : '');
   return head + ly.lines.map(l => `[${lrcTime(l.t)}]` + (l.words && l.words.length ? l.words.map(w => `<${lrcTime(w.t)}>${w.w}`).join(' ') : l.text)).join('\n');
 }
+// carpeta Documentos/ZAHU DJ/Letras: las letras quedan siempre disponibles
+let LETRAS = null;
+async function letrasDir() { if (!host || !host.zahuDir) return null; if (!LETRAS) LETRAS = await host.zahuDir('Letras'); return LETRAS; }
+const lrcName = t => ((t.artist ? t.artist + ' - ' : '') + (t.title || t.name || 'letra')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) + '.lrc';
+const lrcBaseName = t => String(t.name || '').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.lrc';
 async function saveLyrics(d, ly) {
   d.lyrics = ly; store.set('lyr:' + d.track.id, ly); d.updTitle();
+  const dir = await letrasDir();
+  if (dir) { const ok = await host.writeText(dir + (host.platform === 'win32' ? '\\' : '/') + lrcName(d.track), toLRC(ly, d.track)); if (!ok) toast('No se pudo guardar la letra en la carpeta Letras.'); }
   if (settings.lrcBeside && host && d.track.path) {
     const ok = await host.writeText(d.track.path.replace(/\.[^.\\/]+$/, '') + '.lrc', toLRC(ly, d.track));
     if (!ok) toast('No se pudo escribir el .lrc junto a la canción (carpeta protegida). La letra se guardó en ZAHU DJ.');
@@ -1108,16 +1123,15 @@ function deckHTML(id) {
   <canvas class="wave" title="Clic: saltar · Arrastra la línea verde (inicio) o roja (final) · Mayús+clic: inicio aquí · Clic derecho: final aquí · Doble clic: editor grande"></canvas>
   <div class="loops cx"><span class="cl">BUCLE</span>${LOOP_SIZES.map(([b, t]) => `<button data-lb="${b}">${t}</button>`).join('')}<button class="lin" title="Inicio del bucle manual">IN</button><button class="lout" title="Final del bucle manual (empieza a repetir)">OUT</button><button class="lex" title="Salir del bucle">SALIR</button></div>
   <div class="crow cx"><span class="cl">CUES</span>${[0, 1, 2, 3].map(i => `<button class="hc4" data-h="${i}" title="Hot cue ${i + 1}: clic marca o salta · clic derecho borra">${i + 1}</button>`).join('')}
-    <span class="cl">EFECTO</span><select class="dfx" title="Efecto del plato"><option value="echo">Eco</option><option value="flanger">Flanger</option><option value="sweep">Filtro barrido</option><option value="roll">Repetición</option><option value="brake">Freno</option></select><button class="dfxon" title="Activar el efecto del plato">ON</button>
-    <span class="cl">GAN.</span><input type="range" class="gsl" min="-15" max="15" step="0.1" value="0" title="Ganancia del plato (−15 a +15 dB) · doble clic = 0"></div>
+    <span class="cl">EFECTO</span><select class="dfx" title="Efecto del plato"><option value="echo">Eco</option><option value="flanger">Flanger</option><option value="sweep">Filtro barrido</option><option value="roll">Repetición</option><option value="brake">Freno</option></select><button class="dfxon" title="Activar el efecto del plato">ON</button></div>
   <div class="dmid">
     <div class="fcol tempo"><span class="fl">TEMPO</span><button class="bu" title="Acelerar momentáneamente">▲</button>
       <input type="range" class="vfader tf" min="-8" max="8" step="0.01" value="0" title="Tempo · doble clic = 0">
       <button class="bd" title="Frenar momentáneamente">▼</button><span class="tv">0.0%</span><button class="rng" title="Rango del tempo">±8</button><button class="t0" title="Volver el tempo a 0">=0</button></div>
     <div class="plat"><canvas title="Arrastra el disco para buscar"></canvas><div class="pk pk-in" data-k="filter"></div><div class="pk pk-out" data-k="key"></div><div class="times"><span class="el">00:00.0</span><span class="rm">-00:00.0</span></div></div>
   </div>
-  <div class="stembox"><button class="stog" title="Mostrar u ocultar la separación de voz e instrumentos">✂ SEPARACIÓN VOZ / INSTRUMENTOS <b>▾</b></button>
-  <div class="stems">${STEMS.map(([k, n]) => `<label data-s="${k}"><span>${n}<em>100</em></span><input type="range" min="0" max="150" value="100"></label>`).join('')}
+  <div class="stembox"><div class="sthead"><button class="stog" title="Mostrar u ocultar la separación de voz e instrumentos">✂ SEPARACIÓN VOZ / INSTRUMENTOS <b>▾</b></button><button class="nz" title="Aislar y quitar el ruido (siseo, zumbido, ruidos de IA). Púlsalo otra vez para volver al sonido original. El nivel fino está en Limpieza IA.">🔇 RUIDO</button></div>
+  <div class="stems">${STEMS.map(([k, n]) => `<label data-s="${k}"><span>${n}<em>100</em></span><input type="range" min="0" max="150" value="100"><i class="sm"></i></label>`).join('')}
     <label class="cln" title="Limpieza: quita siseo, ruido de fondo y el brillo metálico de canciones hechas o separadas con IA. 0 = sonido original"><span>Limpieza IA<em>0</em></span><input type="range" min="0" max="100" value="0"></label>
     <div class="sb"><button class="ai" title="Separación real con IA (Demucs)">✂ IA</button><button class="kara" title="Quitar la voz (karaoke)">🎤</button><button class="srst" title="Restablecer">↺</button></div></div></div>
   <div class="tr2"><button class="in" title="Marcar INICIO aquí">IN</button><button class="out" title="Marcar FINAL aquí">OUT</button><button class="clr" title="Quitar inicio/final">⟲</button>
@@ -1162,6 +1176,7 @@ function bindDeck(d) {
   ui.cln = { input: q('.cln input'), em: q('.cln em') };
   ui.cln.input.addEventListener('input', () => { d.setClean(Number(ui.cln.input.value)); });
   ui.cln.input.addEventListener('dblclick', () => d.setClean(0));
+  ui.nz = q('.nz'); ui.nz.onclick = () => d.setClean(d.cleanAmt > 0 ? 0 : (d._lastClean || 70));
   q('.srst').onclick = () => { STEMS.forEach(([k]) => d.stemVals[k] = 100); d.applyStems(); };
   ui.kara.onclick = () => {
     const on = d.stemVals.voz !== 0;
@@ -1272,7 +1287,7 @@ function platLayers(d, S) {
   const vg = g.createRadialGradient(cx, cy, R * 0.3, cx, cy, R); vg.addColorStop(0, shade(pc, 1.6)); vg.addColorStop(1, pc);
   g.fillStyle = vg; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
   g.lineWidth = Math.max(1, S * 0.0018);
-  for (let rr = R * 0.37; rr < R * 0.985; rr += R * 0.02) { g.strokeStyle = `rgba(255,255,255,${0.02 + (rr / R) * 0.03})`; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke(); }
+  drawGrooves(g, cx, cy, R * 0.37, R * 0.985, S, 5);
   if (g.createConicGradient) {
     const cg = g.createConicGradient(-0.7, cx, cy);
     [[0, 0], [0.06, 0.12], [0.12, 0], [0.5, 0], [0.56, 0.09], [0.62, 0], [1, 0]].forEach(([o, a]) => cg.addColorStop(o, `rgba(255,255,255,${a})`));
@@ -1359,8 +1374,112 @@ function drawJog(d, dt) {
   g.restore();
   g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = S * 0.006; g.beginPath(); g.arc(cx, cy, LR, 0, 7); g.stroke();
 }
+/* ---- giradiscos negro de tracción directa (estilo ZAHU TP) ---- */
+function noiseTex(g, x, y, w, h, a) { const im = g.getImageData(x, y, w, h), D = im.data; for (let i = 0; i < D.length; i += 4) { const n = (Math.random() - 0.5) * a; D[i] += n; D[i + 1] += n; D[i + 2] += n; } g.putImageData(im, x, y); }
+function drawGrooves(g, cx, cy, r0, r1, S, seed) {
+  // surcos bien visibles: anillos finos claros/oscuros, separaciones entre canciones y borde de entrada
+  let rnd = seed || 7; const R = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+  const step = Math.max(1, S * 0.0016), gaps = [0.42, 0.55, 0.66, 0.77, 0.88].map(f => r0 + (r1 - r0) * (f + (R() - 0.5) * 0.04));
+  g.lineWidth = Math.max(0.7, step * 0.6);
+  for (let rr = r0; rr < r1; rr += step) {
+    const gap = gaps.some(q => Math.abs(rr - q) < S * 0.0035);
+    g.strokeStyle = gap ? 'rgba(0,0,0,.55)' : (Math.floor(rr / step) % 2 ? `rgba(255,255,255,${0.05 + R() * 0.07})` : `rgba(0,0,0,${0.25 + R() * 0.2})`);
+    g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke();
+  }
+  gaps.forEach(q => { g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = Math.max(1, S * 0.0012); g.beginPath(); g.arc(cx, cy, q + S * 0.0042, 0, 7); g.stroke(); });
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = Math.max(1, S * 0.003); g.beginPath(); g.arc(cx, cy, r1, 0, 7); g.stroke();
+}
+function tpLayers(d, S) {
+  const col = d.side ? settings.colorB : settings.colorA;
+  const key = ['tp', S, col, settings.lightOn, settings.nameColor].join('|'); if (d._platKey === key && d._pc) return d._pc;
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const cx = S * 0.43, cy = S * 0.5, Rp = S * 0.405, Rm = Rp * 0.84;
+  // chasis negro mate con relieve
+  const base = mk(), g = base.getContext('2d');
+  const pg = g.createLinearGradient(0, 0, 0, S); pg.addColorStop(0, '#1d1f23'); pg.addColorStop(1, '#0c0d0f');
+  g.fillStyle = pg; g.beginPath(); g.roundRect(S * 0.004, S * 0.004, S * 0.992, S * 0.992, S * 0.025); g.fill();
+  noiseTex(g, 0, 0, S, S, 10);
+  g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = S * 0.003; g.beginPath(); g.roundRect(S * 0.006, S * 0.006, S * 0.988, S * 0.988, S * 0.024); g.stroke();
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(cx + S * 0.008, cy + S * 0.012, Rp * 1.02, 0, 7); g.fill();
+  // lámparas estroboscópicas
+  const lamps = [[2.55, col], [1.08, '#ffb347']];
+  lamps.forEach(([a]) => { const lx = cx + Math.cos(a) * Rp * 1.035, ly = cy + Math.sin(a) * Rp * 1.035; g.fillStyle = '#050506'; g.beginPath(); g.arc(lx, ly, S * 0.016, 0, 7); g.fill(); g.strokeStyle = '#3a3e45'; g.lineWidth = S * 0.003; g.stroke(); });
+  // botón START/STOP, 33/45 y encendido
+  const bx = S * 0.04, by = S * 0.865, bw = S * 0.13, bh = S * 0.09;
+  const sg = g.createLinearGradient(0, by, 0, by + bh); sg.addColorStop(0, '#e9ecef'); sg.addColorStop(1, '#9aa0a8');
+  g.fillStyle = sg; g.fillRect(bx, by, bw, bh); g.strokeStyle = '#555'; g.lineWidth = S * 0.002; g.strokeRect(bx, by, bw, bh);
+  g.fillStyle = '#222'; g.font = `600 ${Math.round(S * 0.016)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('START/STOP', bx + bw / 2, by + bh / 2);
+  [['33', 0], ['45', 1]].forEach(([t, i]) => { const x = S * 0.19 + i * S * 0.075, y = S * 0.915; g.fillStyle = '#2a2d32'; g.fillRect(x, y, S * 0.065, S * 0.026); g.fillStyle = '#c9ced5'; g.font = `${Math.round(S * 0.014)}px system-ui`; g.textAlign = 'left'; g.fillText(t, x + S * 0.008, y + S * 0.013); });
+  const kx = S * 0.08, ky = S * 0.77, kr = S * 0.035; g.fillStyle = '#0a0b0c'; g.beginPath(); g.arc(kx, ky, kr, 0, 7); g.fill(); g.strokeStyle = '#8b939d'; g.lineWidth = S * 0.004; g.stroke();
+  g.fillStyle = '#3a3e45'; g.beginPath(); g.arc(kx, ky, kr * 0.7, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `700 ${Math.round(S * 0.016)}px "Helvetica Neue", system-ui`; g.textAlign = 'right';
+  g.fillText('Z ZAHU  TP-1', S * 0.97, S * 0.955); g.font = `${Math.round(S * 0.011)}px system-ui`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText('Professional Direct Drive Turntable', S * 0.97, S * 0.975);
+  // plato: anillo metálico con 4 filas de puntos (gira)
+  const plat = mk(), q = plat.getContext('2d'), lit = mk(), lq = lit.getContext('2d');
+  const rg = q.createRadialGradient(cx, cy, Rm, cx, cy, Rp); rg.addColorStop(0, '#2b2e33'); rg.addColorStop(0.5, '#3a3e44'); rg.addColorStop(1, '#202226');
+  q.fillStyle = rg; q.beginPath(); q.arc(cx, cy, Rp, 0, 7); q.fill();
+  q.strokeStyle = 'rgba(255,255,255,.25)'; q.lineWidth = S * 0.002; q.beginPath(); q.arc(cx, cy, Rp * 0.995, 0, 7); q.stroke();
+  [[0.965, 183], [0.935, 177], [0.905, 171], [0.875, 165]].forEach(([f, n], row) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i + (row % 2) * 0.5) / n * Math.PI * 2, x = cx + Math.cos(a) * Rp * f, y = cy + Math.sin(a) * Rp * f, r = S * 0.0034;
+      const dg = q.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r); dg.addColorStop(0, '#ffffff'); dg.addColorStop(1, '#8d939b');
+      q.fillStyle = dg; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill();
+      lq.fillStyle = '#fff'; lq.beginPath(); lq.arc(x, y, r * 1.25, 0, 7); lq.fill();
+    }
+  });
+  // alfombrilla de fieltro con aro blanco y logo Z ZAHU
+  q.fillStyle = '#121314'; q.beginPath(); q.arc(cx, cy, Rm, 0, 7); q.fill();
+  noiseTex(q, Math.round(cx - Rm), Math.round(cy - Rm), Math.round(Rm * 2), Math.round(Rm * 2), 16);
+  q.strokeStyle = '#d9dde2'; q.lineWidth = S * 0.0045; q.beginPath(); q.arc(cx, cy, Rm * 0.9, 0, 7); q.stroke();
+  const lw = Rm * 0.62, lh = Rm * 0.13, lx0 = cx + Rm * 0.12, ly0 = cy - lh / 2;
+  q.strokeStyle = '#e8ebef'; q.lineWidth = S * 0.004; q.beginPath(); q.roundRect(lx0, ly0, lw, lh, lh * 0.35); q.stroke();
+  q.beginPath(); q.roundRect(lx0 + lh * 0.18, ly0 + lh * 0.18, lh * 0.64, lh * 0.64, lh * 0.16); q.stroke();
+  q.fillStyle = '#e8ebef'; q.font = `900 ${Math.round(lh * 0.5)}px "Arial Black", system-ui`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('Z', lx0 + lh * 0.5, ly0 + lh * 0.53);
+  q.font = `800 ${Math.round(lh * 0.62)}px "Helvetica Neue", "Arial Black", system-ui`; try { q.letterSpacing = Math.round(lh * 0.06) + 'px'; } catch { }
+  q.fillText('ZAHU', lx0 + lh + (lw - lh) / 2, ly0 + lh * 0.54); try { q.letterSpacing = '0px'; } catch { }
+  // disco de vinilo con surcos marcados (gira, solo con canción cargada)
+  const rec = mk(), r = rec.getContext('2d');
+  r.fillStyle = '#070708'; r.beginPath(); r.arc(cx, cy, Rm * 0.985, 0, 7); r.fill();
+  drawGrooves(r, cx, cy, Rm * 0.37, Rm * 0.975, S, 11);
+  // reflejos fijos del vinilo y luz de las lámparas
+  const sheen = mk(), sh = sheen.getContext('2d');
+  if (sh.createConicGradient) { const cg = sh.createConicGradient(-0.9, cx, cy); [[0, 0], [0.05, 0.13], [0.1, 0], [0.5, 0], [0.55, 0.1], [0.6, 0], [1, 0]].forEach(([o, a]) => cg.addColorStop(o, `rgba(255,255,255,${a})`)); sh.fillStyle = cg; sh.beginPath(); sh.arc(cx, cy, Rm * 0.98, 0, 7); sh.arc(cx, cy, Rm * 0.36, 0, 7, true); sh.fill(); }
+  const glow = mk(), gl = glow.getContext('2d');
+  lamps.forEach(([a, c]) => { const lx = cx + Math.cos(a) * Rp * 1.0, ly = cy + Math.sin(a) * Rp * 1.0, gg = gl.createRadialGradient(lx, ly, 0, lx, ly, S * 0.12); gg.addColorStop(0, rgba(c, 0.55)); gg.addColorStop(1, rgba(c, 0)); gl.fillStyle = gg; gl.beginPath(); gl.arc(lx, ly, S * 0.12, 0, 7); gl.fill(); });
+  const mask = mk(), mq = mask.getContext('2d');
+  lamps.forEach(([a, c]) => { const lx = cx + Math.cos(a) * Rp * 1.03, ly = cy + Math.sin(a) * Rp * 1.03, gg = mq.createRadialGradient(lx, ly, 0, lx, ly, S * 0.16); gg.addColorStop(0, rgba(c, 1)); gg.addColorStop(0.45, rgba(c, 0.7)); gg.addColorStop(1, rgba(c, 0)); mq.fillStyle = gg; mq.fillRect(0, 0, S, S); });
+  const tmp = mk();
+  d._pc = { base, plat, lit, rec, sheen, glow, mask, tmp, cx, cy, R: Rm, Rp }; d._platKey = key; return d._pc;
+}
+function drawTP(d, dt) {
+  const cv = d.ui.plat, g = cv.getContext('2d'), S = cv.width; if (!S) return;
+  if (d.playing) d.angle += dt * 2 * Math.PI * (33.333 / 60) * d.el.playbackRate;
+  const L = tpLayers(d, S), { cx, cy, R } = L, col = d.side ? settings.colorB : settings.colorA;
+  const rot = c => { g.save(); g.translate(cx, cy); g.rotate(d.angle); g.translate(-cx, -cy); g.drawImage(c, 0, 0); g.restore(); };
+  g.clearRect(0, 0, S, S); g.drawImage(L.base, 0, 0); rot(L.plat);
+  if (settings.lightOn) {
+    // la luz de las lámparas ilumina los puntos que pasan por delante mientras gira
+    const t = L.tmp.getContext('2d'); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, S, S);
+    t.save(); t.translate(cx, cy); t.rotate(d.angle); t.translate(-cx, -cy); t.drawImage(L.lit, 0, 0); t.restore();
+    t.globalCompositeOperation = 'source-in'; t.drawImage(L.mask, 0, 0); t.globalCompositeOperation = 'source-over';
+    g.save(); g.globalCompositeOperation = 'lighter'; g.drawImage(L.tmp, 0, 0); g.globalAlpha = 0.6 + 0.4 * clamp(d._lvl || 0, 0, 1); g.drawImage(L.glow, 0, 0); g.restore();
+  }
+  const p = d.duration ? clamp((d.time - d.inPt) / Math.max(0.1, d.end - d.inPt), 0, 1) : 0;
+  if (d.track) {
+    rot(L.rec);
+    const LR = R * 0.34; g.save(); g.translate(cx, cy); g.rotate(d.angle);
+    if (d.track.kind === 'video' && !d.cover && d.el.readyState >= 2) { g.beginPath(); g.arc(0, 0, LR, 0, 7); g.clip(); const v = d.el, iw = v.videoWidth, ih = v.videoHeight, sc = (LR * 2) / Math.min(iw, ih); g.drawImage(v, -iw * sc / 2, -ih * sc / 2, iw * sc, ih * sc); }
+    else g.drawImage(labelLayer(d, LR), -Math.ceil(LR * 2) / 2, -Math.ceil(LR * 2) / 2);
+    g.restore(); g.drawImage(L.sheen, 0, 0);
+    g.strokeStyle = rgba(col, 0.85); g.lineWidth = S * 0.006; g.beginPath(); g.arc(cx, cy, L.Rp * 1.012, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); g.stroke();
+  }
+  const sp = g.createRadialGradient(cx - S * 0.004, cy - S * 0.004, 0, cx, cy, S * 0.013); sp.addColorStop(0, '#fff'); sp.addColorStop(1, '#777');
+  g.fillStyle = sp; g.beginPath(); g.arc(cx, cy, S * 0.012, 0, 7); g.fill();
+  drawArm(g, S, cx, cy, R, p, d, col);
+}
 function drawPlatter(d, dt) {
-  if (settings.platStyle !== 'tt' && settings.skin !== 'classic') return drawJog(d, dt);
+  if (settings.platStyle === 'tp') return drawTP(d, dt);
+  if (settings.platStyle !== 'tt') return drawJog(d, dt);
   const cv = d.ui.plat, g = cv.getContext('2d'), S = cv.width; if (!S) return;
   if (d.playing) d.angle += dt * 2 * Math.PI * (33.333 / 60) * d.el.playbackRate;
   const L = platLayers(d, S), { cx, cy, R } = L, col = d.side ? settings.colorB : settings.colorA, lvl = clamp(d._lvl || 0, 0, 1);
@@ -1462,7 +1581,7 @@ async function toggleMic() {
     micG.gain.setTargetAtTime(0, ctx.currentTime, 0.02); $('#btnMic').classList.remove('on'); setTalk(false); return;
   }
   try {
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: settings.inId ? { exact: settings.inId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: settings.inId ? { exact: settings.inId } : undefined, echoCancellation: !!settings.micNs, noiseSuppression: !!settings.micNs, autoGainControl: false } });
     micSrc = ctx.createMediaStreamSource(micStream); micSrc.connect(micG);
     micG.gain.setTargetAtTime(settings.micVol * 1.5, ctx.currentTime, 0.02); $('#btnMic').classList.add('on');
     toast('Micrófono activado. Usa auriculares para evitar acoples.');
@@ -1526,15 +1645,39 @@ function drawViz(g, W, H) {
 /* ---- karaoke: estilo personalizable ---- */
 const KARA_DEF = { font: 'system-ui', weight: 800, italic: false, size: 100, upper: false, spacing: 0,
   sung: '#ffc62e', unsung: '#ffffff', outline: '#000000', outW: 9, glow: true, box: 55, boxColor: '#000000',
-  pos: 'auto', y: 52, lines: 3, align: 'center', effect: 'sweep', grow: false, countdown: true, lat: 0 };
+  pos: 'auto', y: 52, lines: 3, align: 'center', effect: 'sweep', grow: false, countdown: true, lat: 0,
+  depth: 0, dAngle: 45, dColor: '', material: 'flat', matAll: false, bevel: false, bgOn: false, bgWhen: 'audio', bgDim: 25 };
 const KARA_PRESETS = {
   'Clásico amarillo': {},
   'TV karaoke': { sung: '#3aa0ff', unsung: '#ffffff', outline: '#0a1a40', outW: 12, glow: false, box: 0, font: 'Arial Black', weight: 900 },
   'Neón': { sung: '#ff3df2', unsung: '#7ff6ff', outline: '#14001f', outW: 6, glow: true, box: 30, boxColor: '#12001a', font: 'Trebuchet MS', effect: 'sweep', grow: true },
   'Fiesta grande': { size: 140, upper: true, font: 'Impact', weight: 400, sung: '#35d07f', unsung: '#ffffff', outW: 12, box: 0, lines: 2, grow: true },
   'Minimal': { font: 'Helvetica Neue', weight: 500, sung: '#ffffff', unsung: '#8a9099', outW: 0, glow: false, box: 0, lines: 2, effect: 'word' },
+  'Oro 3D': { font: 'Arial Black', weight: 900, material: 'gold', depth: 10, bevel: true, outW: 4, outline: '#2a1d05', box: 0, glow: false, upper: true, sung: '#ffd76a' },
+  'Cromo 3D': { font: 'Impact', weight: 400, material: 'chrome', depth: 12, dAngle: 60, bevel: true, outW: 3, outline: '#111', box: 0, glow: false, upper: true, size: 120 },
+  'Neón 3D': { font: 'Trebuchet MS', material: 'neon', sung: '#00f0ff', unsung: '#ffffff', depth: 6, dColor: '#002a33', outW: 0, box: 20, boxColor: '#000814', grow: true },
+  'Fuego': { font: 'Impact', weight: 400, material: 'fire', depth: 8, dColor: '#3a0a00', outW: 5, outline: '#2a0700', box: 0, upper: true },
   'Elegante': { font: 'Georgia', weight: 700, italic: true, sung: '#f3d28b', unsung: '#e8e8e8', outline: '#1a1206', outW: 6, glow: true, box: 40, boxColor: '#120c04' }
 };
+const MAT_BASE = { gold: '#d4a537', silver: '#c9ced5', chrome: '#9aa4ae', neon: '#ff3df2', fire: '#ff7a00', ice: '#6fd6ff', wood: '#a0662f', rainbow: '#ff5a5a', glass: '#cfe8ff' };
+const MAT_NAMES = { flat: 'Color liso', gold: 'Oro', silver: 'Plata', chrome: 'Cromo', neon: 'Neón', fire: 'Fuego', ice: 'Hielo', wood: 'Madera', rainbow: 'Arcoíris', glass: 'Cristal' };
+function karaMaterial(g, m, x, y, w, size, sung) {
+  const lg = (stops, horiz) => { const gr = horiz ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y - size * 0.5, 0, y + size * 0.5); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
+  switch (m) {
+    case 'gold': return lg([[0, '#fff6c8'], [0.3, '#f5d36b'], [0.52, '#a8770c'], [0.7, '#f0c75e'], [1, '#7a5a12']]);
+    case 'silver': return lg([[0, '#ffffff'], [0.35, '#d9dde2'], [0.55, '#868d96'], [0.75, '#e9edf1'], [1, '#5c636b']]);
+    case 'chrome': return lg([[0, '#ffffff'], [0.45, '#c4ccd6'], [0.5, '#30353b'], [0.62, '#5e6670'], [0.8, '#b5bec8'], [1, '#ffffff']]);
+    case 'neon': return sung;
+    case 'fire': return lg([[0, '#fff6a8'], [0.35, '#ffc400'], [0.7, '#ff5a00'], [1, '#b81600']]);
+    case 'ice': return lg([[0, '#ffffff'], [0.4, '#c8f6ff'], [0.75, '#5fd0ff'], [1, '#1a6fd0']]);
+    case 'wood': { const gr = g.createLinearGradient(x, y - size * 0.5, x + w * 0.3, y + size * 0.5); [[0, '#e2b07a'], [0.2, '#a8692f'], [0.35, '#d49a5c'], [0.55, '#8a5422'], [0.75, '#c98b4e'], [1, '#6e3f17']].forEach(([o, c]) => gr.addColorStop(o, c)); return gr; }
+    case 'rainbow': return lg([[0, '#ff4d4d'], [0.2, '#ffb84d'], [0.4, '#f7ff4d'], [0.6, '#4dff88'], [0.8, '#4dc3ff'], [1, '#b44dff']], true);
+    case 'glass': return lg([[0, 'rgba(255,255,255,.95)'], [0.48, 'rgba(210,235,255,.55)'], [0.52, 'rgba(160,200,240,.35)'], [1, 'rgba(255,255,255,.75)']]);
+  }
+  return sung;
+}
+let karaBg = null;
+async function loadKaraBg() { try { const b = await idb.get('karabg'); if (!b) { karaBg = null; return; } karaBg = await createImageBitmap(new Blob([b])); } catch { karaBg = null; } }
 const kara = () => { settings.kara = Object.assign({}, KARA_DEF, settings.kara || {}); return settings.kara; };
 let karaFontOK = false;
 async function loadKaraFont() {
@@ -1557,6 +1700,7 @@ function drawLyrics(g, W, H, src) {
   const fs = Math.round((src && src.fs ? src.fs : H * 0.068) * K.size / 100);
   const yf = src && src.y ? src.y : K.pos === 'auto' ? (isVid ? 0.78 : 0.52) : K.pos === 'top' ? 0.2 : K.pos === 'center' ? 0.5 : K.pos === 'bottom' ? 0.8 : K.y / 100;
   const cy = H * yf, nL = K.lines, ga = g.globalAlpha; g.globalAlpha = 1;
+  if (K.bgOn && karaBg && (K.bgWhen === 'always' || !isVid)) { const iw = karaBg.width, ih = karaBg.height, sc = Math.max(W / iw, H / ih); g.drawImage(karaBg, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc); if (K.bgDim) { g.fillStyle = `rgba(0,0,0,${K.bgDim / 100})`; g.fillRect(0, 0, W, H); } }
   const rows = nL === 1 ? 1.4 : nL === 2 ? 2.7 : 3.9;
   if (K.box > 0) { g.fillStyle = rgba(K.boxColor, K.box / 100); g.fillRect(0, cy - fs * rows / 2 - (nL === 2 ? fs * 0.6 : 0), W, fs * rows); }
   g.textBaseline = 'middle';
@@ -1577,13 +1721,23 @@ function drawLyrics(g, W, H, src) {
       g.save();
       if (K.grow && active) { const s = 1 + 0.08 * Math.sin(Math.min(1, (t - w.t) / 0.18) * Math.PI / 2); g.translate(x + ww / 2, y); g.scale(s, s); g.translate(-(x + ww / 2), -y); }
       g.globalAlpha = alpha;
+      // letras en 3D: extrusión en la dirección elegida
+      if (K.depth > 0) {
+        const a = (K.dAngle ?? 45) * Math.PI / 180, st = Math.max(0.6, size * 0.01), n = Math.round(K.depth), ec = K.dColor || shade(K.material !== 'flat' ? MAT_BASE[K.material] || K.sung : K.sung, 0.32);
+        for (let k = n; k >= 1; k--) { g.fillStyle = shade(ec, 0.75 + 0.5 * (1 - k / n)); g.fillText(tx, x + Math.cos(a) * st * k, y + Math.sin(a) * st * k); }
+      }
       if (K.outW > 0) { g.lineWidth = Math.max(1, size * K.outW / 100); g.lineJoin = 'round'; g.strokeStyle = K.outline; g.strokeText(tx, x, y); }
-      g.fillStyle = mode === 'prev' ? K.sung : K.unsung; g.fillText(tx, x, y);
+      const mat = K.material && K.material !== 'flat' ? karaMaterial(g, K.material, x, y, ww, size, K.sung) : null;
+      if (mode === 'prev') g.fillStyle = mat || K.sung; else if (K.matAll && mat) { g.save(); g.globalAlpha = alpha * 0.5; g.fillStyle = mat; g.fillText(tx, x, y); g.restore(); g.fillStyle = 'rgba(0,0,0,0)'; } else g.fillStyle = K.unsung;
+      g.fillText(tx, x, y);
       if (pr > 0 && mode === 'cur') {
         g.save(); g.beginPath(); g.rect(x - 2, y - size, (ww + 4) * pr, size * 2); g.clip();
-        if (K.glow) { g.shadowColor = K.sung; g.shadowBlur = size * 0.35; }
-        g.fillStyle = K.sung; g.fillText(tx, x, y); g.restore();
+        if (K.glow || K.material === 'neon') { g.shadowColor = K.material === 'neon' ? K.sung : K.sung; g.shadowBlur = size * (K.material === 'neon' ? 0.6 : 0.35); }
+        g.fillStyle = mat || K.sung; g.fillText(tx, x, y);
+        if (K.material === 'neon') { g.shadowBlur = size * 0.2; g.fillStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1, size * 0.025); g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(tx, x, y); }
+        g.restore();
       }
+      if (K.bevel) { g.save(); g.globalAlpha = alpha * 0.55; g.lineWidth = Math.max(1, size * 0.022); g.strokeStyle = '#ffffff'; g.beginPath(); g.rect(x - 4, y - size, ww + 8, size * 0.55); g.clip(); g.strokeText(tx, x - size * 0.012, y - size * 0.012); g.restore(); }
       g.restore();
       x += ww + sp;
     }
@@ -1921,8 +2075,7 @@ $('#rows').addEventListener('click', e => {
 });
 $('#rows').addEventListener('dblclick', e => {
   const row = e.target.closest('.row'); if (!row || e.target.closest('[data-a]')) return;
-  const t = Tracks.get(row.dataset.id), [a, b] = decks;
-  (a.playing && !b.playing ? b : b.playing && !a.playing ? a : (a.track ? b : a)).load(t);
+  libPlayMix(Tracks.get(row.dataset.id));
 });
 $('#rows').addEventListener('dragstart', e => {
   const row = e.target.closest('.row'); if (!row) return;
@@ -2003,7 +2156,7 @@ async function addFiles() {
 let PLs = store.get('playlists', null) || [{ id: uid(), name: 'Mi lista', items: [] }];
 let curPL = store.get('curPL', PLs[0].id);
 const pl = () => PLs.find(p => p.id === curPL) || PLs[0];
-const savePL = () => { store.set('playlists', PLs); store.set('curPL', curPL); };
+const savePL = () => { const keep = PLs.filter(p => !p.temp); store.set('playlists', keep); store.set('curPL', keep.some(p => p.id === curPL) ? curPL : (keep[0] || {}).id); };
 function addToPL(ts, at) {
   const items = ts.map(t => ({ uid: uid(), ref: trackRef(t), played: false }));
   const L = pl().items; if (at == null || at > L.length) at = L.length;
@@ -2016,7 +2169,8 @@ const plIndexOfTrack = t => pl().items.findIndex(i => i.ref.id === t.id);
 let plTimer = 0;
 function schedulePL() { clearTimeout(plTimer); plTimer = setTimeout(renderPL, 120); }
 function renderPL() {
-  const sel = $('#plSel'); sel.innerHTML = PLs.map(p => `<option value="${p.id}" ${p.id === curPL ? 'selected' : ''}>${esc(p.name)} (${p.items.length})</option>`).join('');
+  const sel = $('#plSel'); sel.innerHTML = PLs.map(p => `<option value="${p.id}" ${p.id === curPL ? 'selected' : ''}>${p.temp ? '✱ ' : ''}${esc(p.name)} (${p.items.length})${p.temp ? ' · sin guardar' : ''}</option>`).join('');
+  $('#plRen').classList.toggle('blink', !!pl().temp); $('#plRen').title = pl().temp ? 'Ponle nombre para guardar esta lista' : 'Renombrar lista';
   const L = pl().items, box = $('#plItems');
   const playingU = new Set(decks.filter(d => d.playing && d.plUid).map(d => d.plUid));
   const nextI = AM.on ? amNextIndex() : -1;
@@ -2032,8 +2186,8 @@ function renderPL() {
   $('#plTot').innerHTML = `<div class="tot1"><span>🎵 <b>${L.length}</b> canci${L.length === 1 ? 'ón' : 'ones'}</span><span>⏱ <b>${fmtHMS(total)}</b></span></div><div class="tot2">Quedan ${L.length - playedN} · ${fmtHMS(rest)} · Reproducidas ${playedN}${unknown ? ` · calculando ${unknown}…` : ''}</div>`;
 }
 $('#plSel').onchange = e => { curPL = e.target.value; AM.idx = -1; savePL(); renderPL(); };
-$('#plNew').onclick = async () => { const n = await ask('Nombre de la nueva lista', `Lista ${new Date().toLocaleDateString('es-ES')}`); if (!n) return; const p = { id: uid(), name: n, items: [] }; PLs.push(p); curPL = p.id; AM.idx = -1; savePL(); renderPL(); };
-$('#plRen').onclick = async () => { const n = await ask('Nuevo nombre de la lista', pl().name); if (!n) return; pl().name = n; savePL(); renderPL(); };
+$('#plNew').onclick = () => { const p = { id: uid(), name: 'Lista sin nombre', temp: true, items: [] }; PLs.push(p); curPL = p.id; AM.idx = -1; savePL(); renderPL(); toast('Lista nueva sin nombre: arrastra canciones. Solo se guarda si le pones nombre con ✎.', 5000); };
+$('#plRen').onclick = async () => { const p = pl(), n = await ask(p.temp ? 'Nombre para guardar la lista' : 'Nuevo nombre de la lista', p.temp ? `Lista ${new Date().toLocaleDateString('es-ES')}` : p.name); if (!n) return; p.name = n; delete p.temp; savePL(); renderPL(); if (n) toast(`Lista «${n}» guardada.`); };
 $('#plDup').onclick = () => { const p = pl(), c = { id: uid(), name: p.name + ' (copia)', items: p.items.map(i => ({ ...i, uid: uid(), played: false })) }; PLs.push(c); curPL = c.id; savePL(); renderPL(); };
 $('#plDel').onclick = () => { if (!confirm(`¿Borrar la lista "${pl().name}"?`)) return; PLs = PLs.filter(p => p.id !== curPL); if (!PLs.length) PLs.push({ id: uid(), name: 'Mi lista', items: [] }); curPL = PLs[0].id; AM.idx = -1; savePL(); renderPL(); };
 $('#plClear').onclick = () => { if (pl().items.length && confirm('¿Vaciar la lista?')) { pl().items = []; AM.idx = -1; savePL(); renderPL(); } };
@@ -2221,6 +2375,14 @@ async function mixTo(i, td = settings.amDur) {
   const o = otherDeck(cur);
   if (o.plUid !== it.uid || !o.track) { const ok = await o.load(trackFromRef(it.ref), { plUid: it.uid }); if (!ok) return; }
   const mx = mixOf(i); AM.cur = cur; startTransition(cur, o, i, mx.type === 'cut' ? 0.06 : (td === settings.amDur ? mx.dur : td), mx.type);
+}
+// doble clic en la biblioteca: va al plato que está en espera y entra con un fundido
+async function libPlayMix(t) {
+  if (!t) return; const cur = leadPlaying();
+  if (!cur) { const d = decks[0].track && !decks[1].track ? decks[1] : decks[0]; const ok = await d.load(t); if (ok !== false) { setXF(d.side ? 1 : 0); d.play(); } return; }
+  const o = otherDeck(cur); const ok = await o.load(t); if (ok === false) return;
+  AM.cur = cur; startTransition(cur, o, AM.idx, settings.amDur, settings.amType);
+  toast(`⤵ Fundido a «${label(t)}» en el plato ${o.id}`, 2500);
 }
 function mixNext() {
   const cur = leadPlaying();
@@ -2438,17 +2600,17 @@ const KARA_DEMO = finishLyrics([
   { t: 0, text: 'Así se ve tu karaoke en ZAHU', words: null },
   { t: 3.2, text: 'cambia colores, fuente y tamaño', words: null },
   { t: 6.4, text: 'y se guarda para la próxima vez', words: null }]);
-function karaFmt(k, v) { return k === 'size' ? v + ' %' : k === 'y' ? v + ' %' : k === 'box' ? v + ' %' : k === 'lat' ? v + ' ms' : k === 'spacing' ? v + ' px' : String(v); }
+function karaFmt(k, v) { return k === 'size' || k === 'y' || k === 'box' || k === 'bgDim' ? v + ' %' : k === 'lat' ? v + ' ms' : k === 'spacing' ? v + ' px' : k === 'dAngle' ? v + '°' : String(v); }
 function karaSync() {
   const K = kara();
-  $$('#dlgKara [data-k]').forEach(el => { const v = K[el.dataset.k]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+  $$('#dlgKara [data-k]').forEach(el => { let v = K[el.dataset.k]; if (el.dataset.k === 'dColor' && !v) v = shade(MAT_BASE[K.material] || K.sung, 0.32); if (el.type === 'checkbox') el.checked = !!v; else if (el.tagName === 'SELECT' && v != null && ![...el.options].some(o => o.value === String(v))) { const o = document.createElement('option'); o.value = o.textContent = v; el.appendChild(o); el.value = v; } else el.value = v; });
   $$('#dlgKara [data-v]').forEach(el => el.textContent = karaFmt(el.dataset.v, K[el.dataset.v]));
   $('#dlgKara .kfile').style.display = K.font === '__custom' ? '' : 'none';
   $('#dlgKara [data-k="y"]').closest('label').style.display = K.pos === 'custom' ? '' : 'none';
 }
 function openKaraStyle() {
   $('#kPreset').innerHTML = '<option value="">— Elegir un estilo —</option>' + Object.keys(KARA_PRESETS).map(n => `<option>${esc(n)}</option>`).join('');
-  karaSync(); $('#dlgKara').showModal();
+  karaSync(); $('#dlgKara').showModal(); if (host) loadSysFonts(true);
   const t0 = performance.now(), loop = () => {
     if (!$('#dlgKara').open) return;
     const cv = $('#karaPrev'), dp = devicePixelRatio || 1, W = Math.round(cv.clientWidth * dp), H = Math.round(cv.clientHeight * dp);
@@ -2475,6 +2637,20 @@ $('#kFontFile').onchange = async e => {
   catch { toast('No se pudo usar ese archivo de fuente.'); }
 };
 $('#kClose').onclick = () => $('#dlgKara').close();
+// todas las fuentes instaladas en el ordenador
+let sysFontsLoaded = false;
+async function loadSysFonts(quiet) {
+  if (sysFontsLoaded) return true;
+  if (!window.queryLocalFonts) { if (!quiet) toast('Este equipo no permite leer la lista de fuentes; usa «Mi fuente (archivo)».'); return false; }
+  try {
+    const fonts = await queryLocalFonts(), fams = [...new Set(fonts.map(f => f.family))].sort((a, b) => a.localeCompare(b, 'es'));
+    const sel = $('#dlgKara [data-k="font"]'), og = document.createElement('optgroup'); og.label = `Fuentes del sistema (${fams.length})`;
+    fams.forEach(f => { if ([...sel.options].some(o => o.value === f)) return; const o = document.createElement('option'); o.value = f; o.textContent = f; o.style.fontFamily = `"${f}"`; og.appendChild(o); });
+    sel.appendChild(og); sysFontsLoaded = true; sel.value = kara().font; if (!quiet) toast(fams.length + ' fuentes del sistema añadidas a la lista.'); return true;
+  } catch { if (!quiet) toast('No se pudieron leer las fuentes del sistema.'); return false; }
+}
+$('#kSysFonts').onclick = () => loadSysFonts(false);
+$('#kBgFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const buf = await f.arrayBuffer(); await idb.set('karabg', buf); await loadKaraBg(); kara().bgOn = true; saveSettings(); karaSync(); toast('Imagen de fondo del karaoke: ' + f.name); } catch { toast('No se pudo usar esa imagen.'); } };
 
 /* =====================================================================
    SAMPLER
@@ -2794,7 +2970,7 @@ function draw(now) {
   const rmsDb = an => { an.getFloatTimeDomainData(vuBuf); let s = 0, m = 0; for (let i = 0; i < vuBuf.length; i++) { const v = vuBuf[i]; s += v * v; if (Math.abs(v) > m) m = Math.abs(v); } return [10 * Math.log10(s / vuBuf.length + 1e-12), m]; };
   const [lD, l] = rmsDb(anL), [rD, r] = rmsDb(anR);
   if (l > 0.97) NV.pk[0] = now + 700; if (r > 0.97) NV.pk[1] = now + 700;
-  if (!classic()) drawNeedleVU($('#needleVU'), lD, rD, (mComp.reduction || 0) + (limiter.reduction || 0), dt); drawHVU($('#topVU'), [l, r]); cxFrame(l, r);
+  if (!classic()) drawNeedleVU($('#needleVU'), lD, rD, (mComp.reduction || 0) + (limiter.reduction || 0), dt); drawHVU($('#topVU'), [l, r]); cxFrame(l, r); sumFrame(l, r); stemFrame();
   const wrap = $('#screenWrap'), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
   if (W && H) {
     paintLayers(MAIN, W, H, false);
@@ -2819,7 +2995,9 @@ async function saveSession(asNew) {
   if (asNew || !name) { name = await ask('Nombre de la sesión', name || 'Sesión ' + new Date().toLocaleDateString('es-ES')); if (!name) return; }
   settings.sessName = name; const list = (await idb.get('sessions')) || [], snap = snapshot(name);
   const i = list.findIndex(x => x.name === name); if (i >= 0) list[i] = snap; else list.push(snap);
-  await idb.set('sessions', list); saveSettings(); updSessBtn(); toast(`Sesión «${name}» guardada.`);
+  await idb.set('sessions', list); saveSettings(); updSessBtn();
+  const dir = await sesionesDir(); if (dir) await host.writeText(dir + (host.platform === 'win32' ? '\\' : '/') + name.replace(/[\\/:*?"<>|]/g, '') + '.zahu', JSON.stringify(snap));
+  toast(`Sesión «${name}» guardada${dir ? ' (también en Documentos/ZAHU DJ/Sesiones)' : ''}.`);
 }
 function applySnapshot(sn) {
   if (!sn || !sn.settings) return toast('Ese archivo no es una sesión de ZAHU DJ.');
@@ -2834,13 +3012,15 @@ const updSessBtn = () => { $('#btnSess').textContent = '💾 ' + (settings.sessN
 const trunc2 = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
 async function sessionMenu(btn) {
   const m = $('#menu'), r = btn.getBoundingClientRect(), list = (await idb.get('sessions')) || [];
+  const sdir = await sesionesDir(), files = sdir ? (await host.listFiles(sdir, '.zahu')).filter(f => !list.some(x => x.name + '.zahu' === f.name)) : [];
   m.innerHTML = `<button data-s="save">💾 Guardar sesión${settings.sessName ? ' «' + esc(settings.sessName) + '»' : ''}</button><button data-s="saveas">💾 Guardar como…</button><div class="mh">Abrir sesión</div>` +
-    (list.length ? list.slice().reverse().map((x, i) => `<button data-o="${list.length - 1 - i}">📂 ${esc(x.name)} <small class="dim">${new Date(x.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</small></button>`).join('') : '<div class="mh dim">Aún no hay sesiones guardadas</div>') +
+    (list.length ? list.slice().reverse().map((x, i) => `<button data-o="${list.length - 1 - i}">📂 ${esc(x.name)} <small class="dim">${new Date(x.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</small></button>`).join('') : '<div class="mh dim">Aún no hay sesiones guardadas</div>') + (files.length ? '<div class="mh">En la carpeta Sesiones</div>' + files.slice(0, 15).map((f, i) => `<button data-f="${i}">📁 ${esc(f.name.replace(/\.zahu$/, ''))} <small class="dim">${new Date(f.mtime).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</small></button>`).join('') : '') +
     `<div class="mh">Archivo</div><button data-s="exp">⇩ Exportar sesión a archivo…</button><button data-s="imp">⇧ Importar sesión de archivo…</button>${list.length ? '<button data-s="del">🗑 Borrar una sesión…</button>' : ''}`;
   m.style.display = 'block'; m.style.left = Math.min(innerWidth - 280, r.left) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.onchange = null;
   m.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return; m.style.display = 'none';
+    if (b.dataset.f) { const f = files[Number(b.dataset.f)]; try { const sn = JSON.parse(await host.readText(f.path)); if (confirm(`¿Abrir la sesión «${sn.name}»?`)) applySnapshot(sn); } catch { toast('No se pudo leer esa sesión.'); } return; }
     if (b.dataset.o) { if (confirm(`¿Abrir la sesión «${list[b.dataset.o].name}»? Se cargarán sus listas, platos y ajustes.`)) applySnapshot(list[b.dataset.o]); return; }
     switch (b.dataset.s) {
       case 'save': return saveSession(false);
@@ -2900,7 +3080,7 @@ async function main() {
   $('#xfCurve').value = settings.xfCurve; $('#xfCurve').onchange = e => { settings.xfCurve = e.target.value; saveSettings(); setXF(XF.v); };
   $('#btnMic').onclick = toggleMic; $('#btnTalk').onclick = () => setTalk(!talk);
   // modo música / vídeo
-  const applyFold = () => { $('#center').classList.toggle('fold', !!settings.mixFold[settings.mode]); $('#btnMixFold').classList.toggle('on', !settings.mixFold[settings.mode]); document.body.classList.toggle('m-music', settings.mode === 'music'); document.body.classList.toggle('m-video', settings.mode === 'video'); if (typeof applyVuFold === 'function') applyVuFold(); if (CX.moved.length) applyVid(); };
+  const applyFold = () => { $('#center').classList.toggle('fold', !!settings.mixFold[settings.mode]); $('#btnMixFold').classList.toggle('on', !settings.mixFold[settings.mode]); document.body.classList.toggle('m-music', settings.mode === 'music'); document.body.classList.toggle('m-video', settings.mode === 'video'); if (typeof applyVuFold === 'function') applyVuFold(); if (CX.moved.length) applyVid(); else if (typeof updSum === 'function' && SUM.ph) updSum(); };
   const applyVuFold = () => { if (!settings.vuFold) settings.vuFold = { music: false, video: true }; const f = !!settings.vuFold[settings.mode]; $('#mixer').classList.toggle('vufold', f); $('#btnVuFold').textContent = (f ? '▸' : '▾') + ' VÚMETROS'; };
   $('#btnVuFold').onclick = () => { if (!settings.vuFold) settings.vuFold = { music: false, video: true }; settings.vuFold[settings.mode] = !settings.vuFold[settings.mode]; saveSettings(); applyVuFold(); };
   $('#btnMixFold').onclick = () => { settings.mixFold[settings.mode] = !settings.mixFold[settings.mode]; saveSettings(); applyFold(); };
@@ -2996,7 +3176,7 @@ async function main() {
     if (cached) { Lib.folders.forEach(f => { if (cached[f]) { Lib.trees[f] = cached[f]; regTree(cached[f]); } }); renderTree(); refreshList(); }
     setTimeout(scanAll, cached ? 2500 : 0);
   }
-  initClassic(); loadKaraFont();
+  initClassic(); initUI15(); initSys15(); initSel15(); initAud15(); loadKaraFont(); loadKaraBg();
   if (host && host.appVersion) {
     host.appVersion().then(v => $('#appVer').textContent = v);
     $('#btnUpd').onclick = () => host.checkUpdates();
@@ -3032,12 +3212,18 @@ function applySkin() {
   decks.forEach(d => { d._platKey = null; d._lblKey = null; });
   if ($('#setSkin')) $('#setSkin').value = settings.skin;
 }
-const vidOn = () => { if (typeof settings.vidShow !== 'object' || !settings.vidShow) settings.vidShow = { music: false, video: true }; return !!settings.vidShow[settings.mode]; };
+// vista del centro en la clásica: 'mixer' (mesa), 'video' (vídeo dentro del recuadro + master resumido) o 'float' (ventana flotante)
+const cxView = () => { if (typeof settings.cxView !== 'object' || !settings.cxView) settings.cxView = { music: 'mixer', video: 'video' }; return settings.cxView[settings.mode] || 'mixer'; };
+const vidOn = () => cxView() !== 'mixer';
 function applyVid() {
-  const cl = classic(), on = vidOn();
-  document.body.classList.toggle('vid-off', cl && !on);
-  $('#btnVid').classList.toggle('on', on);
-  if (cl) placeVidBox();
+  const cl = classic(), v = cxView();
+  document.body.classList.toggle('vid-off', cl && v === 'mixer');
+  document.body.classList.toggle('cxv-video', cl && v === 'video');
+  document.body.classList.toggle('cxv-float', cl && v === 'float');
+  $('#btnVid').classList.toggle('on', v !== 'mixer'); $('#btnVid').textContent = v === 'mixer' ? '📺 VÍDEO' : '🎚 MESA';
+  $('#btnVid').title = v === 'mixer' ? 'Ver el vídeo en el recuadro central (con el master resumido abajo)' : 'Volver a ver la mesa de mezclas en el centro';
+  if (cl && v === 'float') placeVidBox(); else ['left', 'top', 'width', 'height'].forEach(k => $('#vidBox').style[k] = '');
+  if (typeof updSum === 'function') updSum();
 }
 function placeVidBox(big) {
   const b = big ? { w: innerWidth * 0.62, h: innerHeight * 0.62, x: innerWidth * 0.19, y: 60 } : (settings.vidBox || {}), W = innerWidth, H = innerHeight;
@@ -3046,7 +3232,7 @@ function placeVidBox(big) {
   Object.assign($('#vidBox').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
 }
 function saveVidBox() { const r = $('#vidBox').getBoundingClientRect(); settings.vidBox = { x: r.left, y: r.top, w: r.width, h: r.height }; saveSettings(); }
-function setVidShow(on) { vidOn(); settings.vidShow[settings.mode] = on; saveSettings(); applyVid(); }
+function setVidShow(on, view) { cxView(); settings.cxView[settings.mode] = on ? (view || 'video') : 'mixer'; saveSettings(); applyVid(); }
 
 /* ---- efectos del plato ---- */
 function deckFx(d, type, on) {
@@ -3188,7 +3374,6 @@ function cxFrame(l, r) {
     $$('.loops [data-lb]', R).forEach(b => b.classList.toggle('on', !!(d.loop && d.loop.beats === Number(b.dataset.lb))));
     $('.lout', R).classList.toggle('on', !!(d.loop && d.loop.beats === 'm')); $('.lin', R).classList.toggle('on', d._lin != null && !d.loop);
     $$('.hc4', R).forEach((b, i) => b.classList.toggle('set', d.hot[i] != null));
-    const gs = $('.gsl', R); if (document.activeElement !== gs && Math.abs(Number(gs.value) - gn) > 0.05) gs.value = gn;
   }
   $('#cxMic').classList.toggle('on', $('#btnMic').classList.contains('on')); $('#cxTalk').classList.toggle('on', $('#btnTalk').classList.contains('on'));
 }
@@ -3206,7 +3391,6 @@ function initClassic() {
     $$('.hc4', r).forEach((b, i) => { b.addEventListener('pointerdown', e => { if (e.button === 0) d.hotcue(i, e.shiftKey); }); b.oncontextmenu = e => { e.preventDefault(); d.hotcue(i, true); }; });
     const sel = $('.dfx', r); sel.onchange = () => { if (d._fx) deckFx(d, sel.value, true); };
     $('.dfxon', r).onclick = () => deckFx(d, sel.value, !d._fx || d._fx !== sel.value);
-    const gs = $('.gsl', r); gs.oninput = () => d.ui.knobs.gain.set(Number(gs.value)); gs.ondblclick = () => d.ui.knobs.gain.set(0);
     $('#pfl' + d.id).onclick = () => { d.pflOn = !d.pflOn; phApply(); if (d.pflOn && !phDevice() && !CX.warnPh) { CX.warnPh = true; toast('Para escuchar por auriculares, elige su salida en Ajustes → Audio → Auriculares (debe ser distinta de la salida principal).', 7000); } };
   });
   // mesa
@@ -3229,20 +3413,317 @@ function initClassic() {
   // vídeo en ventana
   $('#btnVid').onclick = () => setVidShow(!vidOn());
   $('#vbClose').onclick = () => setVidShow(false);
-  $('#vbMax').onclick = () => { CX.big = !CX.big; if (CX.big) placeVidBox(true); else placeVidBox(); };
+  $('#vbFloat').onclick = () => setVidShow(true, cxView() === 'float' ? 'video' : 'float');
+  $('#vbMax').onclick = () => { if (cxView() !== 'float') setVidShow(true, 'float'); CX.big = !CX.big; if (CX.big) placeVidBox(true); else placeVidBox(); };
   const vb = $('#vidBox'); let mv = null;
-  $('.vbh', vb).addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const r = vb.getBoundingClientRect(); mv = { k: 'm', x: e.clientX, y: e.clientY, r }; e.currentTarget.setPointerCapture(e.pointerId); });
-  $('.vrs', vb).addEventListener('pointerdown', e => { const r = vb.getBoundingClientRect(); mv = { k: 'r', x: e.clientX, y: e.clientY, r }; e.currentTarget.setPointerCapture(e.pointerId); });
+  $('.vbh', vb).addEventListener('pointerdown', e => { if (e.target.closest('button') || cxView() !== 'float') return; const r = vb.getBoundingClientRect(); mv = { k: 'm', x: e.clientX, y: e.clientY, r }; e.currentTarget.setPointerCapture(e.pointerId); });
+  $('.vrs', vb).addEventListener('pointerdown', e => { if (cxView() !== 'float') return; const r = vb.getBoundingClientRect(); mv = { k: 'r', x: e.clientX, y: e.clientY, r }; e.currentTarget.setPointerCapture(e.pointerId); });
   const mmove = e => { if (!mv) return; const dx = e.clientX - mv.x, dy = e.clientY - mv.y, r = mv.r, s = vb.style;
     if (mv.k === 'm') { s.left = clamp(r.left + dx, 0, innerWidth - r.width) + 'px'; s.top = clamp(r.top + dy, 42, innerHeight - 40) + 'px'; }
     else { s.width = clamp(r.width + dx, 260, innerWidth - r.left) + 'px'; s.height = clamp(r.height + dy, 170, innerHeight - r.top) + 'px'; } };
   const mup = () => { if (mv) { mv = null; CX.big = false; saveVidBox(); } };
+  $('.vbh', vb).addEventListener('dblclick', e => { if (!e.target.closest('button')) setVidShow(true, cxView() === 'float' ? 'video' : 'float'); });
   [$('.vbh', vb), $('.vrs', vb)].forEach(h => { h.addEventListener('pointermove', mmove); h.addEventListener('pointerup', mup); });
-  addEventListener('resize', () => { if (classic() && vidOn()) placeVidBox(CX.big); });
+  addEventListener('resize', () => { if (classic() && cxView() === 'float') placeVidBox(CX.big); });
   // cambio de interfaz
   $('#btnSkin').onclick = () => { settings.skin = classic() ? 'modern' : 'classic'; saveSettings(); applySkin(); toast(classic() ? 'Interfaz clásica. 📺 VÍDEO muestra u oculta el vídeo; puedes moverlo y cambiarle el tamaño.' : 'Interfaz moderna.', 5000); };
   if ($('#setSkin')) $('#setSkin').onchange = e => { settings.skin = e.target.value; saveSettings(); applySkin(); };
   applySkin(); fxApply();
+}
+
+/* =====================================================================
+   v1.5 · DISEÑO: fondos, tamaños, vistas del centro, CPU, modo diseño
+   ===================================================================== */
+const DECK_BG = {
+  alu: 'repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.06) 1px 3px),linear-gradient(180deg,#666d76,#3c4148)',
+  steel: 'repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,rgba(0,0,0,.08) 1px 3px),linear-gradient(180deg,#30353c,#15181c)',
+  titan: 'repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,rgba(0,0,0,.06) 1px 3px),linear-gradient(180deg,#56524c,#2c2a27)',
+  carbon: 'repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 3px,transparent 3px 6px),repeating-linear-gradient(-45deg,rgba(0,0,0,.35) 0 3px,transparent 3px 6px),linear-gradient(180deg,#1c1d1f,#0d0d0e)',
+  gold: 'repeating-linear-gradient(90deg,rgba(255,240,200,.06) 0 1px,rgba(0,0,0,.08) 1px 3px),linear-gradient(180deg,#7a6230,#3b2e13)',
+  copper: 'repeating-linear-gradient(90deg,rgba(255,220,200,.06) 0 1px,rgba(0,0,0,.08) 1px 3px),linear-gradient(180deg,#7b4a2e,#3a2115)',
+  blue: 'repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,rgba(0,0,0,.06) 1px 3px),linear-gradient(180deg,#24497f,#0f2240)',
+  red: 'repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,rgba(0,0,0,.06) 1px 3px),linear-gradient(180deg,#6d2229,#310e12)'
+};
+function applyDeckBg() {
+  let el = $('#dbgStyle'); if (!el) { el = document.createElement('style'); el.id = 'dbgStyle'; document.head.appendChild(el); }
+  const k = settings.deckBg || '', tex = k === 'color' ? `linear-gradient(180deg,${shade(settings.deckCol || '#2a2f38', 1.25)},${shade(settings.deckCol || '#2a2f38', 0.7)})` : DECK_BG[k];
+  el.textContent = tex ? `.deck{background:var(--scr) 4px 4px/12px 12px no-repeat,var(--scr) calc(100% - 4px) 4px/12px 12px no-repeat,var(--scr) 4px calc(100% - 4px)/12px 12px no-repeat,var(--scr) calc(100% - 4px) calc(100% - 4px)/12px 12px no-repeat,${tex}!important}` : '';
+  if ($('#setDeckBg')) { $('#setDeckBg').value = k; $('.dbgc').style.display = k === 'color' ? '' : 'none'; $('#setDeckCol').value = settings.deckCol || '#2a2f38'; }
+}
+// tamaño de los platos (ancho del centro) y de las ondas de arriba
+const layoutKey = () => settings.skin === 'classic' ? 'classic' : 'modern';
+function applyLayout() {
+  const L = settings.layout = settings.layout || {}, cw = (L[layoutKey()] || {}).cw, st = $('#stage').style;
+  document.body.classList.toggle('cwset', !!cw); st.setProperty('--cw', cw ? cw + 'px' : '');
+  document.documentElement.style.setProperty('--ovwH', (settings.ovwH || 84) + 'px');
+  document.body.classList.toggle('ovw-off', settings.ovwOn === false);
+  $('#btnOvw').classList.toggle('on', settings.ovwOn !== false);
+}
+function initLayoutDrag() {
+  $$('.csp').forEach(h => {
+    let st = null;
+    h.addEventListener('pointerdown', e => { st = { x: e.clientX, w: $('#center').getBoundingClientRect().width, left: h.classList.contains('csl') }; h.setPointerCapture(e.pointerId); document.body.classList.add('resizing'); });
+    h.addEventListener('pointermove', e => {
+      if (!st) return; const dx = e.clientX - st.x, W = $('#stage').clientWidth;
+      const cw = clamp(Math.round(st.w + (st.left ? -dx : dx) * 2), 360, W - 520);
+      (settings.layout[layoutKey()] = settings.layout[layoutKey()] || {}).cw = cw; applyLayout();
+    });
+    h.addEventListener('pointerup', () => { if (!st) return; st = null; document.body.classList.remove('resizing'); if (!DZ.on) saveSettings(); });
+    h.addEventListener('dblclick', () => { delete (settings.layout[layoutKey()] || {}).cw; applyLayout(); saveSettings(); });
+  });
+  const gr = $('.ovgrip'); let og = null;
+  gr.addEventListener('pointerdown', e => { og = { y: e.clientY, h: settings.ovwH || 84 }; gr.setPointerCapture(e.pointerId); });
+  gr.addEventListener('pointermove', e => { if (!og) return; settings.ovwH = clamp(Math.round(og.h + e.clientY - og.y), 36, 260); settings.ovwOn = true; applyLayout(); });
+  gr.addEventListener('pointerup', () => { if (og) { og = null; if (!DZ.on) saveSettings(); } });
+  gr.addEventListener('dblclick', () => { settings.ovwH = 84; applyLayout(); saveSettings(); });
+  $('#btnOvw').onclick = () => { settings.ovwOn = settings.ovwOn === false; applyLayout(); saveSettings(); };
+}
+// resumen del master (vídeo en el centro): título, tiempos y ⏮ ▶ ⏭ (se mueven aquí desde la lista, sin repetirse)
+const SUM = { moved: false, ph: [] };
+function sumVisible() { return classic() ? cxView() === 'video' : $('#center').classList.contains('fold'); }
+function updSum() {
+  const on = sumVisible(); document.body.classList.toggle('msum-on', on);
+  const ids = ['#plPrev', '#plPlay', '#plNext'];
+  if (!SUM.ph.length) ids.forEach(i => { const n = $(i), c = document.createComment('zahu'); n.parentNode.insertBefore(c, n); SUM.ph.push({ n, c }); });
+  SUM.ph.forEach(({ n, c }) => { if (on) { if (n.parentNode !== $('#msTr')) $('#msTr').appendChild(n); } else if (c.nextSibling !== n) c.parentNode.insertBefore(n, c.nextSibling); });
+}
+function sumFrame(l, r) {
+  if (!document.body.classList.contains('msum-on') || frame % 3) return;
+  const d = leadDeck(), set = (s, v) => { const e = $(s); if (e.textContent !== v) e.textContent = v; };
+  set('#msTitle', d && d.track ? d.track.title : '—'); set('#msArt', d && d.track ? d.track.artist || '' : '');
+  set('#msEl', d ? fmtT(d.time).slice(0, 5) : '00:00'); set('#msRm', d ? '-' + fmtT(Math.max(0, d.end - d.time)).slice(0, 5) : '-00:00'); set('#msBpm', d && d.bpm ? d.bpm.toFixed(1) + ' BPM' : '--- BPM');
+  const cv = $('#msVU'), dp = devicePixelRatio || 1, w = Math.round(cv.clientWidth * dp), h = Math.round(cv.clientHeight * dp); if (w && h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } drawHVU(cv, [l, r]); }
+}
+// CPU
+const CPU = { sys: 0, app: 0 };
+async function cpuTick() {
+  if (host && host.cpu) { try { Object.assign(CPU, await host.cpu()); } catch { } }
+  const cv = $('#cpuCv'), g = cv.getContext('2d'), W = cv.width, H = cv.height, v = clamp(CPU.sys / 100, 0, 1), n = 12;
+  g.clearRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) { const on = i / n < v, c = i < 7 ? '#35d07f' : i < 10 ? '#ffc62e' : '#ff3b4f'; g.fillStyle = on ? c : '#1c2027'; g.fillRect(i * (W / n) + 1, 1, W / n - 2, H - 2); }
+  $('#cpuV').textContent = host ? `CPU ${CPU.sys}%` : 'CPU --';
+  $('#cpuM').title = host ? `Uso de CPU del ordenador: ${CPU.sys}% · ZAHU DJ: ${CPU.app}%` : 'El uso de CPU se ve en la app instalada';
+}
+// modo diseño: se ajusta con el ratón y pregunta si guardar
+const DZ = { on: false, snap: null };
+function designMode(on) {
+  if (on === DZ.on) return; DZ.on = on; document.body.classList.toggle('design', on); $('#btnDesign').classList.toggle('on', on);
+  if (on) {
+    DZ.snap = JSON.stringify({ layout: settings.layout, ovwH: settings.ovwH, ovwOn: settings.ovwOn, stageFrac: settings.stageFrac, vidBox: settings.vidBox });
+    let bar = $('#dzBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'dzBar'; document.body.appendChild(bar); }
+    bar.innerHTML = '<b>✎ Modo diseño</b><span>Arrastra los bordes resaltados: lados del centro = tamaño de los platos · borde de las ondas · separador del escenario y la biblioteca · ventana de vídeo.</span><button id="dzSave" class="primary">Guardar</button><button id="dzCancel">Cancelar</button><button id="dzDef">Valores originales</button>';
+    $('#dzSave').onclick = () => { saveSettings(); designMode(false); toast('Diseño guardado.'); };
+    $('#dzCancel').onclick = () => { Object.assign(settings, JSON.parse(DZ.snap)); applyLayout(); if (typeof applySplit === 'function') applySplit(); designMode(false); };
+    $('#dzDef').onclick = () => { settings.layout = {}; settings.ovwH = 84; settings.ovwOn = true; settings.stageFrac = 0.66; settings.vidBox = null; applyLayout(); if (typeof applySplit === 'function') applySplit(); applyVid(); };
+  } else { const bar = $('#dzBar'); if (bar) bar.remove(); }
+}
+async function factoryReset() {
+  if (!confirm('¿Restablecer ZAHU DJ como recién instalado?\n\nSe borran ajustes, diseño, listas, sesiones, letras guardadas en la app, puntos de entrada/salida e historial.\n(Tus canciones y la carpeta Documentos/ZAHU DJ no se tocan.)')) return;
+  window.__noSave = true;
+  try { Object.keys(localStorage).filter(k => k.startsWith('zahu.')).forEach(k => localStorage.removeItem(k)); } catch { }
+  try { await new Promise(res => { const r = indexedDB.deleteDatabase('zahu'); r.onsuccess = r.onerror = r.onblocked = () => res(); }); } catch { }
+  if (host && host.factoryReset) await host.factoryReset();
+  location.reload();
+}
+function initUI15() {
+  if (!settings.v15) { settings.v15 = true; settings.platStyle = 'tp'; saveSettings(); }
+  applyDeckBg(); applyLayout(); initLayoutDrag();
+  $('#setDeckBg').onchange = e => { settings.deckBg = e.target.value; saveSettings(); applyDeckBg(); };
+  $('#setDeckCol').oninput = e => { settings.deckCol = e.target.value; saveSettings(); applyDeckBg(); };
+  $('#btnDesign').onclick = () => designMode(!DZ.on);
+  if ($('#btnFactory')) $('#btnFactory').onclick = factoryReset;
+  setInterval(cpuTick, 1000); cpuTick();
+  updSum();
+}
+
+/* ---- logos de la app (5 opciones + imagen propia) ---- */
+const LOGOS = [
+  { n: 'Minimal', icon: '<circle cx="16" cy="16" r="14.5" fill="none" stroke="#f3f4f6" stroke-width="1.4"/><circle cx="16" cy="16" r="9" fill="none" stroke="#f3f4f6" stroke-opacity=".35" stroke-width=".8"/><circle cx="16" cy="16" r="2.2" fill="#f3f4f6"/><path d="M26 4 L19 19" stroke="#f3f4f6" stroke-width="1.4" stroke-linecap="round"/>', txt: '<text x="38" y="22" font-family="Helvetica Neue,Segoe UI,system-ui" font-weight="300" font-size="17" letter-spacing="4" fill="#f3f4f6">ZAHU</text><text x="104" y="22" font-family="Helvetica Neue,system-ui" font-weight="700" font-size="11" fill="#9aa3ad">DJ</text>' },
+  { n: 'Vinilo Z', icon: '<defs><radialGradient id="lv1"><stop offset="0" stop-color="#2a2d33"/><stop offset="1" stop-color="#050506"/></radialGradient></defs><circle cx="16" cy="16" r="15" fill="url(#lv1)" stroke="#ffc62e" stroke-width="1.2"/><circle cx="16" cy="16" r="11" fill="none" stroke="#fff" stroke-opacity=".12"/><circle cx="16" cy="16" r="8" fill="none" stroke="#fff" stroke-opacity=".12"/><circle cx="16" cy="16" r="5.5" fill="#ffc62e"/><path d="M13.6 13.8h4.8l-4.8 4.4h4.8" fill="none" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>', txt: '<text x="38" y="23" font-family="Arial Black,Helvetica,system-ui" font-weight="900" font-size="18" fill="#fff" letter-spacing="1">ZAHU</text><rect x="100" y="9" width="24" height="15" rx="3" fill="#ffc62e"/><text x="112" y="21" text-anchor="middle" font-family="Arial Black,system-ui" font-weight="900" font-size="11" fill="#111">DJ</text>' },
+  { n: 'Auriculares', icon: '<path d="M5 19v-3a11 11 0 0 1 22 0v3" fill="none" stroke="#5aa0ff" stroke-width="2.6" stroke-linecap="round"/><rect x="3" y="17" width="7" height="11" rx="2.5" fill="#5aa0ff"/><rect x="22" y="17" width="7" height="11" rx="2.5" fill="#5aa0ff"/><text x="16" y="25" text-anchor="middle" font-family="Arial Black,system-ui" font-weight="900" font-size="10" fill="#fff">Z</text>', txt: '<defs><linearGradient id="la2" x1="0" x2="1"><stop offset="0" stop-color="#7db5ff"/><stop offset="1" stop-color="#c38bff"/></linearGradient></defs><text x="38" y="23" font-family="Trebuchet MS,Helvetica,system-ui" font-weight="800" font-size="19" fill="url(#la2)">ZAHU</text><text x="100" y="23" font-family="Trebuchet MS,system-ui" font-weight="300" font-size="17" fill="#fff">DJ</text>' },
+  { n: 'Ecualizador', icon: '<rect x="3" y="14" width="4" height="14" rx="1" fill="#35d07f"/><rect x="9" y="7" width="4" height="21" rx="1" fill="#35d07f"/><rect x="15" y="3" width="4" height="25" rx="1" fill="#ffc62e"/><rect x="21" y="10" width="4" height="18" rx="1" fill="#35d07f"/><rect x="27" y="17" width="3" height="11" rx="1" fill="#ff3b4f"/>', txt: '<text x="38" y="23" font-family="Impact,Arial Black,system-ui" font-size="21" fill="#fff" letter-spacing="2">ZAHU</text><text x="104" y="23" font-family="Impact,system-ui" font-size="21" fill="#35d07f">DJ</text>' },
+  { n: 'Placa', icon: '<rect x="1.5" y="6" width="29" height="20" rx="5" fill="none" stroke="#e8ebef" stroke-width="1.6"/><rect x="5" y="9.5" width="13" height="13" rx="3" fill="none" stroke="#e8ebef" stroke-width="1.4"/><text x="11.5" y="20.5" text-anchor="middle" font-family="Arial Black,system-ui" font-weight="900" font-size="10" fill="#e8ebef">Z</text><circle cx="24" cy="16" r="3" fill="#ff5a3c"/>', txt: '<text x="38" y="23" font-family="Helvetica Neue,Arial,system-ui" font-weight="800" font-size="18" fill="#e8ebef" letter-spacing="3">ZAHU</text><text x="108" y="23" font-family="Helvetica Neue,system-ui" font-weight="800" font-size="13" fill="#ff5a3c">DJ</text>' },
+  { n: 'Onda neón', icon: '<circle cx="16" cy="16" r="14" fill="#14001f" stroke="#ff3df2" stroke-width="1.6"/><path d="M5 16h4l2-6 3 12 3-15 3 15 2-6h5" fill="none" stroke="#00f0ff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>', txt: '<text x="38" y="23" font-family="Trebuchet MS,system-ui" font-weight="800" font-size="19" fill="#ff3df2" style="filter:drop-shadow(0 0 3px #ff3df2)">ZAHU</text><text x="102" y="23" font-family="Trebuchet MS,system-ui" font-weight="800" font-size="17" fill="#00f0ff" style="filter:drop-shadow(0 0 3px #00f0ff)">DJ</text>' }
+];
+let customLogo = null;
+function logoSVG(i, full) { const L = LOGOS[i] || LOGOS[0]; return full ? `<svg viewBox="0 0 132 32" class="lgfull" xmlns="http://www.w3.org/2000/svg"><g>${L.icon}</g>${L.txt}</svg>` : `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">${L.icon}</svg>`; }
+async function applyLogo() {
+  const i = settings.logo ?? 0, el = $('#top .logo');
+  if (i === 'custom' && customLogo) el.innerHTML = `<img src="${customLogo}" class="lgimg" alt="ZAHU DJ">`;
+  else el.innerHTML = logoSVG(typeof i === 'number' ? i : 0, true);
+  if ($('#logoPick')) $$('#logoPick button').forEach(b => b.classList.toggle('on', String(b.dataset.l) === String(i)));
+  // icono de la ventana
+  if (host && host.setIcon) {
+    try {
+      const src = i === 'custom' && customLogo ? customLogo : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logoSVG(typeof i === 'number' ? i : 0, false).replace('<svg ', '<svg width="256" height="256" '));
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+      if (i !== 'custom') { g.fillStyle = '#0b0d10'; g.beginPath(); g.roundRect(0, 0, 256, 256, 48); g.fill(); g.drawImage(img, 24, 24, 208, 208); } else g.drawImage(img, 0, 0, 256, 256);
+      host.setIcon(c.toDataURL('image/png'));
+    } catch { }
+  }
+}
+/* ---- exportar el karaoke a vídeo ---- */
+let KX = null;
+async function exportKaraoke() {
+  if (KX) { KX.cancel = true; return; }
+  const d = decks[Number($('#kxDeck').value)];
+  if (!d.track) return toast('Carga una canción en el plato ' + d.id + '.');
+  if (!d.lyrics) return toast('Ese plato no tiene letra: créala con 📝 primero.');
+  if (d.playing) return toast('Para exportar, pausa el plato ' + d.id + ' (se reproducirá desde el principio).');
+  if (!window.MediaRecorder) return toast('Este equipo no puede grabar vídeo.');
+  const big = $('#kxRes').value === '1080', W = big ? 1920 : 1280, H = big ? 1080 : 720;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const dest = ctx.createMediaStreamDestination(); d.hp.connect(dest);
+  const kv = { ...d.stemVals }; if ($('#kxKara').checked) { d.stemVals.voz = 0; d.stemVals.coros = d.stems ? 0 : 55; d.applyStems(); }
+  const mute = $('#kxMute').checked, xg = d.xG.gain.value; if (mute) d.xG.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]), { mimeType: mime, videoBitsPerSecond: big ? 10e6 : 6e6, audioBitsPerSecond: 256000 });
+  const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  KX = { cancel: false }; $('#kxGo').textContent = '■ Cancelar exportación';
+  const isVid = d.track.kind === 'video';
+  const draw = () => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    if (isVid && d.el.readyState >= 2) drawVideo(g, d.el, W, H);
+    else { const K = kara(); if (!(K.bgOn && karaBg)) { const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#101a33'); bg.addColorStop(1, '#2a1030'); g.fillStyle = bg; g.fillRect(0, 0, W, H); if (d.cover) { g.globalAlpha = 0.35; const iw = d.cover.width, ih = d.cover.height, sc = Math.max(W / iw, H / ih); g.drawImage(d.cover, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc); g.globalAlpha = 1; } } }
+    drawLyrics(g, W, H, { lyrics: d.lyrics, t: d.time + (d.lyrics.offset || 0), video: isVid });
+  };
+  d.seek(d.inPt); await new Promise(r => setTimeout(r, 250));
+  rec.start(1000); d.play();
+  const total = Math.max(1, d.end - d.inPt);
+  await new Promise(res => {
+    const tick = () => {
+      draw();
+      $('#kxProg').textContent = `Grabando… ${Math.round(clamp((d.time - d.inPt) / total, 0, 1) * 100)} %  (${fmtT(d.time).slice(0, 5)} de ${fmtT(d.end).slice(0, 5)})`;
+      if (KX.cancel || !d.playing || d.time >= d.end - 0.08) return res();
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  d.pause(); rec.stop(); await new Promise(r => rec.onstop = r);
+  try { d.hp.disconnect(dest); } catch { }
+  Object.assign(d.stemVals, kv); d.applyStems(); if (mute) d.xG.gain.setTargetAtTime(xg, ctx.currentTime, 0.02);
+  const cancelled = KX.cancel; KX = null; $('#kxGo').textContent = '🎬 Exportar vídeo del karaoke';
+  if (cancelled) { $('#kxProg').textContent = 'Exportación cancelada.'; return; }
+  const blob = new Blob(chunks, { type: 'video/webm' }), name = 'Karaoke - ' + lrcName(d.track).replace(/\.lrc$/, '');
+  if (host && host.zahuDir) {
+    const dir = await host.zahuDir('Karaoke'), sep = host.platform === 'win32' ? '\\' : '/', webm = dir + sep + name + '.webm', mp4 = dir + sep + name + '.mp4';
+    $('#kxProg').textContent = 'Guardando…';
+    await host.writeFile(webm, new Uint8Array(0)); const buf = new Uint8Array(await blob.arrayBuffer());
+    for (let i = 0; i < buf.length; i += 8 << 20) await host.appendFile(webm, buf.subarray(i, i + (8 << 20)));
+    $('#kxProg').textContent = 'Convirtiendo a MP4…';
+    const ok = await host.toMp4(webm, mp4), out = ok ? mp4 : webm;
+    $('#kxProg').textContent = '✔ Guardado: ' + out; toast('🎬 Vídeo de karaoke guardado.'); host.showItem(out);
+  } else { saveBlob(blob, name + '.webm', [{ name: 'Vídeo', extensions: ['webm'] }]); $('#kxProg').textContent = '✔ Descargado.'; }
+}
+/* ---- sesiones en la carpeta Documentos/ZAHU DJ/Sesiones ---- */
+async function sesionesDir() { return host && host.zahuDir ? host.zahuDir('Sesiones') : null; }
+function openSettingsTab(tab) { if (!$('#dlgSettings').open) openSettings(); const b = $(`.stabs [data-st="${tab}"]`); if (b) b.click(); }
+function initSys15() {
+  // texto/logo del vídeo y plugins pasan a Ajustes (sin repetir controles)
+  const mh = $('#msgHost'); [...$('#dlgMsg').children].forEach(ch => { if (ch.tagName !== 'H2') mh.appendChild(ch); });
+  const rh = $('#rackHost'); rh.appendChild($('#rack')); rh.appendChild($('#plugReset'));
+  $('#btnMsg').onclick = () => openSettingsTab('video');
+  $('#btnPlug').onclick = () => { renderRack(); openSettingsTab('plugins'); };
+  $('#msgClose').style.display = 'none';
+  // karaoke
+  $('#kxGo').onclick = exportKaraoke;
+  $('#btnLetras').onclick = async () => { const d = await letrasDir(); if (d) host.showItem(d); else toast('La carpeta Letras se usa en la app instalada.'); };
+  $('#btnKaraStyle2').onclick = () => openKaraStyle();
+  // sistema
+  $('#setUpdMode').value = settings.updMode || 'ask';
+  $('#setUpdMode').onchange = e => { settings.updMode = e.target.value; saveSettings(); if (host && host.updateMode) host.updateMode(settings.updMode === 'auto'); };
+  if (host && host.updateMode) host.updateMode(settings.updMode === 'auto');
+  if (host && host.onUpdateReady) host.onUpdateReady(({ ver }) => toast(`⬇ ZAHU DJ ${ver} descargado: se instalará al cerrar la app.`, 8000));
+  $('#setAwake').checked = settings.awake !== false; $('#setAwake').onchange = e => { settings.awake = e.target.checked; saveSettings(); };
+  $('#setLatency').value = settings.latency || 'playback'; $('#setLatency').onchange = e => { settings.latency = e.target.value; saveSettings(); toast('Se aplicará al volver a abrir ZAHU DJ.'); };
+  $('#btnSesDir').onclick = async () => { const d = await sesionesDir(); if (d) host.showItem(d); else toast('La carpeta Sesiones se usa en la app instalada.'); };
+  $('#btnDesign2').onclick = () => { $('#dlgSettings').close(); designMode(true); };
+  $('#logoPick').innerHTML = LOGOS.map((L, i) => `<button data-l="${i}" title="${L.n}">${logoSVG(i, true)}</button>`).join('') + '<button data-l="custom" title="Tu imagen">🖼 Propia</button>';
+  $('#logoPick').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'custom' && !customLogo) return $('#logoFile').click(); settings.logo = b.dataset.l === 'custom' ? 'custom' : Number(b.dataset.l); saveSettings(); applyLogo(); };
+  $('#logoFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = () => { customLogo = r.result; store.set('customLogo', customLogo); settings.logo = 'custom'; saveSettings(); applyLogo(); }; r.readAsDataURL(f); };
+  customLogo = store.get('customLogo', null); applyLogo();
+  // fiabilidad: los errores no paran la música, el audio se reanuda solo y un plato atascado se recupera
+  addEventListener('error', e => console.error('ZAHU:', e.message));
+  addEventListener('unhandledrejection', e => { console.warn('ZAHU:', e.reason); e.preventDefault(); });
+  ctx.addEventListener('statechange', () => { if (ctx.state !== 'running' && ctx.state !== 'closed' && decks.some(d => d.playing)) ctx.resume().catch(() => { }); });
+  setInterval(() => {
+    if (ctx.state !== 'running' && decks.some(d => d.playing)) ctx.resume().catch(() => { });
+    decks.forEach(d => {
+      if (!d.playing || !d.track || d.scrubbing) { d._wd = null; return; }
+      const t = d.el.currentTime;
+      if (d.el.paused && !d.el.ended) { d.el.play().catch(() => { }); return; }
+      if (d._wd && Math.abs(t - d._wd.t) < 0.01) { if (++d._wd.n >= 3 && !d.el.ended) { d.el.currentTime = t + 0.05; d._wd.n = 0; } } else d._wd = { t, n: 0 };
+    });
+  }, 1000);
+  // no dormir mientras suena
+  let awake = null;
+  setInterval(() => { const on = settings.awake !== false && decks.some(d => d.playing); const k = on + '|' + settings.mode; if (k !== awake && host && host.keepAwake) { awake = k; host.keepAwake(on, settings.mode === 'video'); } }, 2000);
+}
+
+/* ---- selección masiva por parámetros ---- */
+const normS = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function selQuery() {
+  const v = id => $(id).value.trim(), num = id => v(id) === '' ? null : Number(v(id));
+  const ty = v('#sqType'), exts = v('#sqExt').toLowerCase().split(/[\s,;]+/).filter(Boolean).map(x => x.replace(/^\./, '')), tx = normS(v('#sqText'));
+  const d1 = v('#sqD1') ? new Date(v('#sqD1')).getTime() : null, d2 = v('#sqD2') ? new Date(v('#sqD2')).getTime() + 864e5 : null;
+  const b1 = num('#sqB1'), b2 = num('#sqB2'), l1 = num('#sqL1'), l2 = num('#sqL2'), s1 = num('#sqS1'), s2 = num('#sqS2');
+  const keys = v('#sqKey').toUpperCase().split(/[\s,;]+/).filter(Boolean), pl_ = v('#sqPlays'), an = v('#sqAn');
+  return Lib.list.filter(t => {
+    const m = meta[t.id] || {};
+    if (ty && t.kind !== ty) return false;
+    if (exts.length && !exts.includes((t.ext || String(t.name).split('.').pop() || '').toLowerCase())) return false;
+    if (tx && !normS(`${t.title} ${t.artist} ${t.path || t.name}`).includes(tx)) return false;
+    const dt = dateOf(t); if (d1 != null && !(dt >= d1)) return false; if (d2 != null && !(dt < d2)) return false;
+    if ((b1 != null || b2 != null) && !m.bpm) return false; if (b1 != null && m.bpm < b1) return false; if (b2 != null && m.bpm > b2) return false;
+    const du = dur(t) / 60; if ((l1 != null || l2 != null) && !du) return false; if (l1 != null && du < l1) return false; if (l2 != null && du > l2) return false;
+    const mb = (t.size || 0) / 1048576; if (s1 != null && mb < s1) return false; if (s2 != null && mb > s2) return false;
+    if (keys.length) { if (!m.key) return false; const cam = keyName(m.key.pc, m.key.minor).split('· ')[1]; if (!keys.includes(cam)) return false; }
+    const pn = plays.get(t.id) || 0; if (pl_ === '0' && pn) return false; if (pl_ && pl_ !== '0' && pn < Number(pl_)) return false;
+    if (an === 'no' && m.bpm != null) return false; if (an === 'yes' && m.bpm == null) return false;
+    return true;
+  });
+}
+function initSel15() {
+  const upd = () => { const n = selQuery().length; $('#sqCount').textContent = `${n} de ${Lib.list.length} archivos cumplen las condiciones.`; };
+  $('#btnSelAdv').onclick = () => { upd(); $('#dlgSel').showModal(); };
+  $('#dlgSel').addEventListener('input', upd);
+  $('#sqClose').onclick = () => $('#dlgSel').close();
+  $('#sqReset').onclick = () => { $$('#dlgSel input, #dlgSel select').forEach(e => e.value = ''); upd(); };
+  const pick = () => { const L = selQuery(); Lib.selected.clear(); L.forEach(t => Lib.selected.add(t.id)); renderRows(); return L; };
+  $('#sqSel').onclick = () => { const L = pick(); toast(`${L.length} archivos seleccionados.`); $('#dlgSel').close(); };
+  $('#sqAdd').onclick = () => { const L = pick(); if (!L.length) return toast('Ningún archivo cumple las condiciones.'); addToPL(L); $('#dlgSel').close(); };
+  $('#sqNew').onclick = () => { const L = pick(); if (!L.length) return toast('Ningún archivo cumple las condiciones.'); const p = { id: uid(), name: 'Lista sin nombre', temp: true, items: [] }; PLs.push(p); curPL = p.id; AM.idx = -1; addToPL(L); $('#dlgSel').close(); toast('Lista creada. Ponle nombre con ✎ para guardarla.', 4000); };
+  $('#sqAna').onclick = () => { const L = pick(); if (!L.length) return toast('Ningún archivo cumple las condiciones.'); $('#dlgSel').close(); analyzeBatch(); };
+}
+
+/* ---- audio v1.5: nivel de igualado, ruido del micro y medidores de pistas ---- */
+function stemFrame() {
+  if (!settings.stemViz || frame % 4) return;
+  for (const d of decks) {
+    const box = d.ui.root.querySelector('.stembox'); if (!box || !box.classList.contains('open')) continue;
+    let lv = null;
+    if (d.stems) {
+      if (!d.stems.an) { d.stems.an = {}; Object.entries(d.stems.g).forEach(([k, g]) => { const a = ctx.createAnalyser(); a.fftSize = 512; g.connect(a); d.stems.an[k] = a; }); d.stems.buf = new Float32Array(512); }
+      lv = {}; Object.entries(d.stems.an).forEach(([k, a]) => { a.getFloatTimeDomainData(d.stems.buf); let s = 0; for (const x of d.stems.buf) s += x * x; lv[k] = Math.sqrt(s / 512); });
+    } else if (d.sepLv) { const L = d.sepLv; lv = { voz: L.voz, coros: L.coros, bajo: L.bajo, instr: L.instr * 0.7, bateria: L.instr * 0.3 }; }
+    if (!lv) continue;
+    STEMS.forEach(([k]) => { const el = box.querySelector(`[data-s="${k}"] .sm`); if (!el) return; const db = 20 * Math.log10((lv[k] || 0) + 1e-9), w = clamp((db + 60) / 60, 0, 1) * (d.playing ? 1 : 0); el.style.width = (w * 100).toFixed(0) + '%'; });
+  }
+}
+function applyStemViz() {
+  document.body.classList.toggle('stemviz', !!settings.stemViz);
+  decks.forEach(d => { if (d.sep) d.sep.parameters.get('viz').setValueAtTime(settings.stemViz ? 1 : 0, ctx.currentTime); });
+}
+function initAud15() {
+  const lv = $('#setLevOff'), lvv = () => $('#levOffV').textContent = (settings.levelOff > 0 ? '+' : '') + (settings.levelOff || 0) + ' dB';
+  lv.value = settings.levelOff || 0; lvv();
+  lv.oninput = () => { settings.levelOff = Number(lv.value); lvv(); decks.forEach(d => d.applyNorm()); };
+  lv.onchange = () => saveSettings(); lv.ondblclick = () => { settings.levelOff = 0; lv.value = 0; lvv(); decks.forEach(d => d.applyNorm()); saveSettings(); };
+  $('#setStemViz').checked = !!settings.stemViz; $('#setStemViz').onchange = e => { settings.stemViz = e.target.checked; saveSettings(); applyStemViz(); };
+  applyStemViz();
+  const ns = $('#btnMicNs'), updNs = () => ns.classList.toggle('on', !!settings.micNs); updNs();
+  ns.onclick = async () => { settings.micNs = !settings.micNs; saveSettings(); updNs(); if (micStream) { await toggleMic(); await toggleMic(); } toast(settings.micNs ? 'Reducción de ruido del micrófono activada.' : 'Micrófono sin reducción de ruido.'); };
 }
 
 main().catch(e => { console.error(e); toast('Error al iniciar: ' + e.message, 10000); });
