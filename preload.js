@@ -17,6 +17,9 @@ contextBridge.exposeInMainWorld('zahu', {
   aiLyrics: (file, opts, job) => ipcRenderer.invoke('ai-lyrics', file, opts, job),
   aiInstall: (py, job) => ipcRenderer.invoke('ai-install', py, job),
   aiCancel: (job) => ipcRenderer.invoke('ai-cancel', job),
+  appVersion: () => ipcRenderer.invoke('app-version'),
+  checkUpdates: () => ipcRenderer.invoke('update-check'),
+  onUpdateProgress: (cb) => ipcRenderer.on('update-progress', (_e, d) => cb(d)),
   onAiProgress: (cb) => ipcRenderer.on('ai-progress', (_e, d) => cb(d)),
   pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } }
 });

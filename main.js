@@ -235,7 +235,85 @@ function setupIpc() {
     });
     return vpy;
   });
+  ipcMain.handle('app-version', () => app.getVersion());
+  ipcMain.handle('update-check', e => checkUpdates(BrowserWindow.fromWebContents(e.sender), true));
   ipcMain.handle('ai-cancel', (_e, job) => { const p = jobs.get(job); if (p) p.kill(); return !!p; });
+}
+
+// ---------- Actualizaciones: avisa cuando hay una versión nueva en GitHub
+const https = require('https');
+const REPO = 'Bandoler0o/zahu-dj';
+const updState = () => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'actualizaciones.json'), 'utf8')); } catch { return {}; } };
+const saveUpdState = s => { try { fs.writeFileSync(path.join(app.getPath('userData'), 'actualizaciones.json'), JSON.stringify(s)); } catch { } };
+const verNum = v => String(v || '').replace(/^v/i, '').split(/[.-]/).slice(0, 3).map(n => parseInt(n, 10) || 0);
+const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+function httpGet(url, hops = 0) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'ZAHU-DJ/' + app.getVersion(), Accept: 'application/vnd.github+json, application/octet-stream' } }, res => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && hops < 6) { res.resume(); resolve(httpGet(new URL(res.headers.location, url).toString(), hops + 1)); return; }
+      if (res.statusCode !== 200) { res.resume(); reject(new Error('El servidor respondió ' + res.statusCode)); return; }
+      resolve(res);
+    });
+    req.on('error', reject); req.setTimeout(30000, () => req.destroy(new Error('Sin respuesta del servidor')));
+  });
+}
+async function getJSON(url) { const res = await httpGet(url); let s = ''; res.setEncoding('utf8'); for await (const c of res) s += c; return JSON.parse(s); }
+async function downloadTo(url, dest, onPct) {
+  const res = await httpGet(url), total = Number(res.headers['content-length']) || 0, tmp = dest + '.part';
+  await new Promise((resolve, reject) => {
+    const out = fs.createWriteStream(tmp); let got = 0, last = -1;
+    res.on('data', c => { got += c.length; const p = total ? Math.floor(got / total * 100) : 0; if (p !== last) { last = p; onPct(p); } });
+    res.on('error', reject); out.on('error', reject); out.on('finish', resolve); res.pipe(out);
+  });
+  await fsp.rename(tmp, dest);
+}
+const installKind = () => process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : 'instalador') : process.platform === 'darwin' ? 'mac' : null;
+function assetFor(rel, kind) {
+  const re = kind === 'instalador' ? /Instalador.*\.exe$/i : kind === 'portable' ? /Portable.*\.exe$/i : new RegExp('-' + process.arch + '\\.dmg$', 'i');
+  return (rel.assets || []).find(a => re.test(a.name));
+}
+let updBusy = false;
+async function checkUpdates(win, manual) {
+  const kind = installKind();
+  if (!kind || updBusy || (!app.isPackaged && !manual)) return { ok: false, msg: 'Las actualizaciones solo funcionan en la app instalada.' };
+  updBusy = true;
+  try {
+    const say = (type, message, detail) => manual && dialog.showMessageBox(win, { type, title: 'Actualizaciones de ZAHU DJ', message, detail });
+    let rel;
+    try { rel = await getJSON(`https://api.github.com/repos/${REPO}/releases/latest`); }
+    catch (e) { await say('warning', 'No se pudo comprobar si hay versión nueva.', 'Revisa la conexión a internet. (' + e.message + ')'); return { ok: false }; }
+    const cur = app.getVersion(), ver = String(rel.tag_name || '').replace(/^v/i, '');
+    if (!isNewer(ver, cur)) { await say('info', `Ya tienes la última versión (${cur}).`); return { ok: true, latest: true }; }
+    const asset = assetFor(rel, kind);
+    if (!asset) { await say('info', `La versión ${ver} se está preparando.`, 'Vuelve a comprobarlo en unos minutos.'); return { ok: true }; }
+    const st = updState(); if (!manual && st.skip === ver) return { ok: true };
+    const notes = String(rel.body || '').split(/##\s*Descargas/i)[0].replace(/[#*`|]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1200);
+    const how = kind === 'instalador' ? 'Se descargará y se abrirá el instalador. Tus ajustes, listas, sesiones y puntos de entrada y salida se conservan.'
+      : kind === 'mac' ? 'Se descargará y se abrirá el .dmg: arrastra ZAHU DJ a Aplicaciones y elige «Reemplazar». Tus ajustes y listas se conservan.'
+        : 'Se descargará la nueva versión portable en tu carpeta Descargas.';
+    const r = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización de ZAHU DJ', message: `Hay una versión nueva de ZAHU DJ: ${ver}  (tienes la ${cur})`, detail: (notes ? notes + '\n\n' : '') + how, buttons: ['Actualizar ahora', 'Más tarde', 'No avisar de esta versión'], defaultId: 0, cancelId: 1, noLink: true });
+    if (r.response === 2) { st.skip = ver; saveUpdState(st); return { ok: true }; }
+    if (r.response !== 0) return { ok: true };
+    const dir = kind === 'instalador' ? path.join(app.getPath('temp'), 'zahu-dj-actualizacion') : app.getPath('downloads');
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, asset.name), send = p => { if (!win.isDestroyed()) { win.setProgressBar(p / 100); win.webContents.send('update-progress', { pct: p, ver }); } };
+    try { if (!fs.existsSync(dest) || fs.statSync(dest).size !== asset.size) await downloadTo(asset.browser_download_url, dest, send); }
+    catch (e) { if (!win.isDestroyed()) win.setProgressBar(-1); await dialog.showMessageBox(win, { type: 'warning', title: 'Actualización', message: 'No se pudo descargar la actualización.', detail: e.message }); return { ok: false }; }
+    if (!win.isDestroyed()) { win.setProgressBar(-1); win.webContents.send('update-progress', { pct: 100, ver, done: true }); }
+    if (kind === 'instalador') {
+      const q = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización lista', message: `ZAHU DJ ${ver} está descargado.`, detail: 'ZAHU DJ se cerrará (guardando todo) y se abrirá el instalador. Sigue los pasos del instalador (se instala encima de la anterior) y al terminar deja marcada la casilla para abrir ZAHU DJ.', buttons: ['Instalar ahora', 'Después'], defaultId: 0, cancelId: 1, noLink: true });
+      if (q.response === 0) { spawn(dest, [], { detached: true, stdio: 'ignore' }).unref(); setTimeout(() => app.quit(), 400); }
+      else shell.showItemInFolder(dest);
+    } else if (kind === 'mac') {
+      await shell.openPath(dest);
+      const q = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización lista', message: `Se ha abierto ZAHU DJ ${ver}.`, detail: 'En la ventana que se ha abierto, arrastra ZAHU DJ a la carpeta Aplicaciones y elige «Reemplazar». Para eso, primero cierra esta versión.', buttons: ['Cerrar ZAHU DJ ahora', 'Después'], defaultId: 0, cancelId: 1, noLink: true });
+      if (q.response === 0) app.quit();
+    } else {
+      const q = await dialog.showMessageBox(win, { type: 'info', title: 'Actualización lista', message: `ZAHU DJ ${ver} portable está en Descargas.`, detail: dest + '\n\nA partir de ahora abre ese archivo en lugar de este.', buttons: ['Abrir la nueva y cerrar esta', 'Mostrar en la carpeta'], defaultId: 0, noLink: true });
+      if (q.response === 0) { spawn(dest, [], { detached: true, stdio: 'ignore' }).unref(); setTimeout(() => app.quit(), 400); } else shell.showItemInFolder(dest);
+    }
+    return { ok: true };
+  } finally { updBusy = false; }
 }
 
 function createWindow() {
@@ -262,6 +340,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.loadURL('zahu://local/index.html');
+  return win;
 }
 
 app.whenReady().then(() => {
@@ -276,7 +355,8 @@ app.whenReady().then(() => {
   } else {
     Menu.setApplicationMenu(null);
   }
-  createWindow();
+  const win = createWindow();
+  setTimeout(() => { if (!win.isDestroyed()) checkUpdates(win, false).catch(() => { }); }, 10000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 

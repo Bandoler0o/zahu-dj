@@ -3,6 +3,12 @@
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
 ## Novedades de la 1.4
+- **1.4.1 · Actualizaciones automáticas:** al abrir, ZAHU DJ comprueba si hay una versión nueva en GitHub y pregunta si quieres instalarla. No hace falta volver a la página de descargas.
+  - En **Windows (instalador)** la descarga y abre el instalador; se instala encima de la anterior.
+  - En **Mac** descarga el .dmg y lo abre: arrastra ZAHU DJ a Aplicaciones y elige «Reemplazar».
+  - En la versión **portable** deja la nueva en Descargas.
+  
+  Tus ajustes, listas y sesiones se conservan. También puedes comprobarlo a mano en Ajustes → Platos y aspecto → Buscar actualizaciones.
 - **Interfaz clásica** (botón **🎛 Clásica** arriba, o Ajustes → Platos y aspecto). Tiene:
   - arriba, las ondas de los dos platos, con zoom 1–4; arrastrando sobre una onda te mueves por esa canción;
   - pantallas azules en cada plato con tiempo, tiempo restante, CUE 1, nivel, ganancia y tono;
