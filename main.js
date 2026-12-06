@@ -1,5 +1,5 @@
 // ZAHU DJ — proceso principal (Electron)
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell, session, Menu } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, session, Menu, powerSaveBlocker, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -32,6 +32,17 @@ const MIME = {
   avi: 'video/x-msvideo', ogv: 'video/ogg'
 };
 const extOf = p => path.extname(p).slice(1).toLowerCase();
+// Estabilidad: que el audio, el vídeo y los temporizadores no se frenen con la ventana en segundo plano
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Una sola copia abierta (dos a la vez se pelearían por la tarjeta de sonido)
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+// Carpetas propias en Documentos: Letras, Sesiones, Karaoke
+const zahuDir = sub => { const d = path.join(app.getPath('documents'), 'ZAHU DJ', sub || ''); fs.mkdirSync(d, { recursive: true }); return d; };
+const winFile = () => path.join(app.getPath('userData'), 'ventana.json');
 const APP_DIR = path.join(__dirname, 'app');
 const cacheDir = () => { const d = path.join(app.getPath('userData'), 'cache'); fs.mkdirSync(d, { recursive: true }); return d; };
 
@@ -148,6 +159,7 @@ function setupIpc() {
   ipcMain.handle('read-text', async (_e, p) => { try { return await fsp.readFile(p, 'utf8'); } catch { return null; } });
   ipcMain.handle('write-text', async (_e, p, s) => { try { await fsp.writeFile(p, s, 'utf8'); return true; } catch { return false; } });
   ipcMain.handle('write-file', async (_e, p, buf) => { try { await fsp.writeFile(p, Buffer.from(buf)); return true; } catch { return false; } });
+  ipcMain.handle('append-file', async (_e, p, buf) => { try { await fsp.appendFile(p, Buffer.from(buf)); return true; } catch { return false; } });
   ipcMain.handle('save-dialog', async (_e, name, filters) => {
     const r = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath('music'), name), filters: filters || [] });
     return r.canceled ? null : r.filePath;
@@ -240,6 +252,40 @@ function setupIpc() {
     return vpy;
   });
   ipcMain.handle('app-version', () => app.getVersion());
+  // no dejar que el ordenador entre en reposo mientras suena
+  let psb = -1, psbType = '';
+  ipcMain.handle('keep-awake', (_e, on, display) => {
+    const t = display ? 'prevent-display-sleep' : 'prevent-app-suspension';
+    if (on && psb >= 0 && psbType === t) return true;
+    if (psb >= 0) { try { powerSaveBlocker.stop(psb); } catch { } psb = -1; }
+    if (on) { psb = powerSaveBlocker.start(t); psbType = t; }
+    return true;
+  });
+  // uso de CPU (todo el equipo y la propia app)
+  let cpuPrev = os.cpus().map(c => c.times);
+  ipcMain.handle('cpu', () => {
+    const cur = os.cpus().map(c => c.times); let idle = 0, tot = 0;
+    cur.forEach((t, i) => { const p = cpuPrev[i] || t; const d = k => t[k] - p[k]; const all = d('user') + d('nice') + d('sys') + d('idle') + d('irq'); tot += all; idle += d('idle'); });
+    cpuPrev = cur; const sys = tot ? Math.round(100 * (1 - idle / tot)) : 0;
+    let appPct = 0; try { appPct = app.getAppMetrics().reduce((a, m) => a + (m.cpu ? m.cpu.percentCPUUsage : 0), 0) / os.cpus().length; } catch { }
+    return { sys, app: Math.round(appPct) };
+  });
+  ipcMain.handle('zahu-dir', (_e, sub) => zahuDir(sub));
+  ipcMain.handle('list-files', async (_e, dir, ext) => { try { const ns = await fsp.readdir(dir); const out = []; for (const n of ns) { if (ext && !n.toLowerCase().endsWith(ext)) continue; const p = path.join(dir, n); try { const st = await fsp.stat(p); if (st.isFile()) out.push({ name: n, path: p, mtime: st.mtimeMs, size: st.size }); } catch { } } return out.sort((a, b) => b.mtime - a.mtime); } catch { return []; } });
+  ipcMain.handle('delete-file', async (_e, p) => { try { await fsp.unlink(p); return true; } catch { return false; } });
+  ipcMain.handle('set-icon', (e, dataURL) => { try { const img = nativeImage.createFromDataURL(dataURL); const w = BrowserWindow.fromWebContents(e.sender); if (w && process.platform !== 'darwin') w.setIcon(img); if (process.platform === 'darwin' && app.dock) app.dock.setIcon(img); return true; } catch { return false; } });
+  ipcMain.handle('factory-reset', async () => { for (const f of ['ventana.json', 'actualizaciones.json']) { try { fs.unlinkSync(path.join(app.getPath('userData'), f)); } catch { } } return true; });
+  ipcMain.handle('update-mode', (_e, auto) => { const st = updState(); st.auto = !!auto; saveUpdState(st); return true; });
+  ipcMain.handle('update-install-now', () => { if (pendingUpd) { const p = pendingUpd; pendingUpd = null; installNow(p, true); } return true; });
+  // vídeo de karaoke: convertir a MP4 si el equipo tiene ffmpeg
+  ipcMain.handle('to-mp4', async (_e, src, dst) => {
+    const cands = ['ffmpeg', '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', path.join(os.homedir(), 'zahu-ia', process.platform === 'win32' ? 'Scripts' : 'bin', 'ffmpeg')];
+    for (const ff of cands) {
+      const ok = await new Promise(res => { const p = spawn(ff, ['-y', '-i', src, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', dst], { windowsHide: true }); p.on('error', () => res(false)); p.on('close', c => res(c === 0)); });
+      if (ok) { try { await fsp.unlink(src); } catch { } return true; }
+    }
+    return false;
+  });
   ipcMain.handle('update-check', e => checkUpdates(BrowserWindow.fromWebContents(e.sender), true));
   ipcMain.handle('ai-cancel', (_e, job) => { const p = jobs.get(job); if (p) p.kill(); return !!p; });
 }
@@ -283,7 +329,7 @@ function macBundle() {
   if (!/\.app$/.test(b) || b.startsWith('/Volumes/') || b.includes('/AppTranslocation/')) return null;
   try { fs.accessSync(path.dirname(b), fs.constants.W_OK); fs.accessSync(b, fs.constants.W_OK); return b; } catch { return null; }
 }
-async function macReplace(dmg) {
+async function macReplace(dmg, reopen = true) {
   const b = macBundle(); if (!b) throw new Error('La app no está en una carpeta donde se pueda sustituir (debe estar en Aplicaciones).');
   const work = path.join(app.getPath('temp'), 'zahu-dj-act-' + Date.now()), mnt = path.join(work, 'disco');
   fs.mkdirSync(mnt, { recursive: true });
@@ -304,13 +350,21 @@ else
 fi
 /usr/bin/xattr -dr com.apple.quarantine ${q(b)} 2>/dev/null
 /usr/bin/hdiutil detach ${q(mnt)} -quiet -force
-/usr/bin/open ${q(b)}
+${reopen ? '/usr/bin/open ' + q(b) : ''}
 `;
   const scr = path.join(work, 'actualizar.sh');
   fs.writeFileSync(scr, sh, { mode: 0o755 });
   spawn('/bin/bash', [scr], { detached: true, stdio: 'ignore' }).unref();
 }
-let updBusy = false;
+let updBusy = false, pendingUpd = null;
+function installNow(p, reopen) {
+  try {
+    if (p.kind === 'instalador') spawn(p.dest, reopen ? [] : ['/S'], { detached: true, stdio: 'ignore' }).unref();
+    else if (p.kind === 'mac') macReplace(p.dest, reopen).catch(() => { });
+    if (reopen) setTimeout(() => app.quit(), 400);
+  } catch { }
+}
+app.on('before-quit', () => { if (pendingUpd) { const p = pendingUpd; pendingUpd = null; installNow(p, false); } });
 async function checkUpdates(win, manual) {
   const kind = installKind();
   if (!kind || updBusy || (!app.isPackaged && !manual)) return { ok: false, msg: 'Las actualizaciones solo funcionan en la app instalada.' };
@@ -325,6 +379,14 @@ async function checkUpdates(win, manual) {
     const asset = assetFor(rel, kind);
     if (!asset) { await say('info', `La versión ${ver} se está preparando.`, 'Vuelve a comprobarlo en unos minutos.'); return { ok: true }; }
     const st = updState(); if (!manual && st.skip === ver) return { ok: true };
+    if (!manual && st.auto && (kind === 'instalador' || (kind === 'mac' && macBundle()))) {
+      const dir = path.join(app.getPath('temp'), 'zahu-dj-actualizacion'); fs.mkdirSync(dir, { recursive: true });
+      const dest = path.join(dir, asset.name);
+      try { if (!fs.existsSync(dest) || fs.statSync(dest).size !== asset.size) await downloadTo(asset.browser_download_url, dest, () => { }); } catch { return { ok: false }; }
+      pendingUpd = { kind, dest, ver };
+      if (!win.isDestroyed()) win.webContents.send('update-ready', { ver });
+      return { ok: true, pending: true };
+    }
     const notes = String(rel.body || '').split(/##\s*Descargas/i)[0].replace(/[#*`|]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1200);
     const how = kind === 'instalador' ? 'Se descargará y se abrirá el instalador. Tus ajustes, listas, sesiones y puntos de entrada y salida se conservan.'
       : kind === 'mac' ? (macBundle() ? 'Se descargará e instalará sola; ZAHU DJ se reiniciará. Tus ajustes y listas se conservan.' : 'Se descargará y se abrirá el .dmg: arrastra ZAHU DJ a Aplicaciones y elige «Reemplazar». (Para que se instale sola, ZAHU DJ tiene que estar en la carpeta Aplicaciones.) Tus ajustes y listas se conservan.')
@@ -361,8 +423,9 @@ async function checkUpdates(win, manual) {
 }
 
 function createWindow() {
+  let wb = {}; try { wb = JSON.parse(fs.readFileSync(winFile(), 'utf8')); } catch { }
   const win = new BrowserWindow({
-    width: 1480, height: 920, minWidth: 1180, minHeight: 700,
+    width: wb.width || 1480, height: wb.height || 920, x: wb.x, y: wb.y, minWidth: 1100, minHeight: 680,
     backgroundColor: '#0b0d10', title: 'ZAHU DJ',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
@@ -383,6 +446,11 @@ function createWindow() {
     shell.openExternal(url);
     return { action: 'deny' };
   });
+  if (wb.max) win.maximize();
+  const saveB = () => { try { if (win.isDestroyed()) return; const b = win.getNormalBounds(); fs.writeFileSync(winFile(), JSON.stringify({ ...b, max: win.isMaximized() })); } catch { } };
+  win.on('close', saveB); win.on('resize', () => { clearTimeout(win._sb); win._sb = setTimeout(saveB, 800); }); win.on('move', () => { clearTimeout(win._sb); win._sb = setTimeout(saveB, 800); });
+  // si la interfaz se cae, se vuelve a abrir sola y recupera su estado guardado
+  win.webContents.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && !win.isDestroyed()) setTimeout(() => { if (!win.isDestroyed()) win.loadURL('zahu://local/index.html'); }, 800); });
   win.loadURL('zahu://local/index.html');
   return win;
 }
@@ -390,8 +458,8 @@ function createWindow() {
 app.whenReady().then(() => {
   registerProtocol();
   setupIpc();
-  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'fullscreen', 'speaker-selection', 'clipboard-sanitized-write'].includes(perm)));
-  session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['media', 'speaker-selection', 'fullscreen'].includes(perm));
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'fullscreen', 'speaker-selection', 'clipboard-sanitized-write', 'local-fonts'].includes(perm)));
+  session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['media', 'speaker-selection', 'fullscreen', 'local-fonts'].includes(perm));
   if (process.platform === 'darwin') {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }

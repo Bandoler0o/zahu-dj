@@ -1,6 +1,45 @@
-# ZAHU DJ 1.4
+# ZAHU DJ 1.5
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
+
+## Novedades de la 1.5
+- **Platos:**
+  - nuevo giradiscos negro **ZAHU TP**, con logo Z ZAHU y luces estroboscópicas que iluminan los puntos del plato al girar;
+  - el estilo se elige en Ajustes → Platos y aspecto y se aplica igual a los dos platos;
+  - surcos del vinilo mucho más visibles;
+  - fondos metálicos para los platos (aluminio, acero, titanio, carbono, oro, cobre, azul, rojo o un color liso);
+  - los platos se hacen más grandes o más pequeños arrastrando los lados del recuadro central.
+- **Centro:**
+  - en la interfaz clásica, **📺 VÍDEO** muestra el vídeo dentro del recuadro central, con un **master resumido** debajo (canción, tiempos, BPM, ⏮ ▶ ⏭ y nivel) en lugar de la mesa de mezclas, y **🎚 MESA** vuelve a mostrarla;
+  - con ⧉ el vídeo pasa a ser una ventana flotante.
+- **Ondas de arriba:**
+  - **〰 ONDAS** las muestra u oculta;
+  - su altura se cambia arrastrando el borde inferior.
+- **Karaoke:**
+  - exportar a vídeo (Ajustes → Karaoke);
+  - las letras se guardan en **Documentos/ZAHU DJ/Letras** y se cargan solas;
+  - imagen de fondo;
+  - todas las fuentes del sistema;
+  - letras en **3D** con materiales: oro, plata, cromo, neón, fuego, hielo, madera, arcoíris y cristal.
+- **Biblioteca:**
+  - doble clic en una canción la carga en el plato libre y entra con un fundido;
+  - **☑ Seleccionar por…** elige muchos archivos a la vez por tipo, formato, fecha, BPM, duración, tamaño, tono o reproducciones;
+  - **＋** crea una lista sin nombre que solo se guarda si le pones nombre con ✎.
+- **Sonido:**
+  - modo de **máxima estabilidad** por defecto;
+  - botón **🔇 RUIDO** en cada plato y en el micrófono;
+  - nivel de VOL. IGUAL de −12 a +12 dB;
+  - medidores de cada pista separada;
+  - los plugins se configuran en Ajustes.
+- **Sistema:**
+  - el ordenador no entra en reposo mientras suena;
+  - la app se recupera sola si algo falla y recuerda el tamaño de la ventana;
+  - medidor de **CPU** arriba;
+  - **✎ Diseño** para ajustarlo todo con el ratón y guardarlo, y **valores de fábrica**;
+  - 5 logos a elegir o uno propio;
+  - texto y logo del vídeo en Ajustes;
+  - sesiones también en **Documentos/ZAHU DJ/Sesiones**;
+  - actualización **automática** opcional, que se instala al cerrar.
 
 ## Novedades de la 1.4
 - **1.4.3 · Mac se actualiza solo:** cuando hay versión nueva, ZAHU DJ la descarga, se cierra, se cambia por la nueva y se vuelve a abrir. ZAHU DJ tiene que estar en la carpeta **Aplicaciones**; si no, se abre el .dmg como antes.
