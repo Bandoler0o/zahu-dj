@@ -21,6 +21,7 @@
   </div>
   <div class="sp"></div>
   <div id="outName" title="Salida de audio (cámbiala en Ajustes)">🔊 Salida: predeterminada</div>
+  <button id="btnSkin" title="Cambiar entre la interfaz moderna y la clásica (giradiscos y mesa de mezclas)">🎛 Clásica</button>
   <button id="btnSess" title="Guardar o abrir sesiones (listas, platos, mezclador y ajustes)">💾 Sesión</button>
   <button id="btnRec" class="rec" title="Grabar la mezcla">● REC</button>
   <button id="btnSettings">⚙ Ajustes</button>
@@ -28,8 +29,12 @@
 </header>
 
 <main id="stage">
+  <div id="ovw" class="cx"><canvas id="ovwCv" title="Ondas de los dos platos. Arrastra a izquierda/derecha sobre una onda para moverte en esa canción"></canvas>
+    <div class="ovbar"><span class="ovl">ZOOM</span><button data-z="4">1</button><button data-z="8" class="on">2</button><button data-z="16">3</button><button data-z="32">4</button>
+      <span class="ovsp"></span><div id="sbarSlot"></div><button id="btnVid" title="Mostrar u ocultar la ventana de vídeo (puedes moverla y cambiarle el tamaño)">📺 VÍDEO</button></div></div>
   <div id="deckAHost"></div>
   <section id="center">
+    <div id="vidBox"><div class="vbh" title="Arrastra para mover la ventana de vídeo"><span>📺 VÍDEO</span><span class="sp"></span><button id="vbMax" title="Tamaño grande / normal">⤢</button><button id="vbClose" title="Ocultar el vídeo">✕</button></div>
     <div class="sbar">
       <span class="stitle" id="nowTitle">ZAHU DJ</span>
       <select id="keySel" title="Tono: libre, igual al otro plato o todas las canciones en el mismo tono"></select>
@@ -42,6 +47,22 @@
     <div id="screenWrap">
       <canvas id="screen"></canvas><canvas id="eng"></canvas><canvas id="fg"></canvas><img id="msgLogo" alt="">
       <div id="detachedMsg">Vídeo en pantalla externa · doble clic allí = pantalla completa · <button id="btnDock">Acoplar</button></div>
+    </div><div class="vrs" title="Arrastra para cambiar el tamaño"></div></div>
+    <div id="djm" class="cx">
+      <div class="djc dj-left">
+        <div class="djh">MICRO</div><div class="g2b"><button id="cxMic" class="ledb">MIC</button><button id="cxTalk" class="ledb" title="Talk over: baja la música mientras hablas">TALK</button></div><div class="dslot" data-slot="#kMic"></div>
+        <div class="djh">DINÁMICA</div><div class="g2"><div class="dslot" data-slot="#kGlobal"></div><div class="dslot" data-slot="#kComp"></div><div class="dslot" data-slot="#kLimit"></div></div>
+        <div class="djh">AURICULARES</div><div class="g2"><div id="kPhMix"></div><div id="kPhLvl"></div></div>
+      </div>
+      <div class="djc dj-ch" id="djA"><div class="djh">CANAL 1 · A</div><div class="dslot" data-slot="#stripA"></div><div class="bpmc" id="bpmA">---.-</div><div class="djs">BPM</div><button class="pfl" id="pflA" title="Escuchar el canal 1 por los auriculares">CUE</button><div class="dslot dfad" data-slot="#chfA"></div></div>
+      <div class="djc dj-ch" id="djB"><div class="djh">CANAL 2 · B</div><div class="dslot" data-slot="#stripB"></div><div class="bpmc" id="bpmB">---.-</div><div class="djs">BPM</div><button class="pfl" id="pflB" title="Escuchar el canal 2 por los auriculares">CUE</button><div class="dslot dfad" data-slot="#chfB"></div></div>
+      <div class="djc dj-mst"><div class="djh">MASTER</div><div class="mvrow"><canvas id="mVU" title="Nivel master L/R"></canvas><div class="dslot" data-slot="#kMaster"></div></div>
+        <div class="g3"><div class="dslot" data-slot="#kMHi"></div><div class="dslot" data-slot="#kMMid"></div><div class="dslot" data-slot="#kMLo"></div></div>
+        <div class="fxu"><div class="djh">EFECTOS</div>
+          <select id="fxType" title="Tipo de efecto"><option value="echo">Eco</option><option value="dub">Eco dub</option><option value="reverb">Reverb</option><option value="flanger">Flanger</option></select>
+          <select id="fxCh" title="Dónde se aplica"><option value="A">CANAL 1</option><option value="B">CANAL 2</option><option value="M">MASTER</option></select>
+          <div class="g2"><div id="kFxTime"></div><div id="kFxDepth"></div></div><button id="fxOn" class="ledb fxon">ON / OFF</button></div>
+      </div>
     </div>
     <div id="mixer">
       <div class="strip" id="stripA"><div class="shead">A</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div></div></div>
@@ -59,6 +80,7 @@
       <div class="xline"><button id="xfA" title="Todo al plato A">A</button><div class="xfwrap"><input type="range" id="xf" min="0" max="1" step="0.001" value="0" title="Crossfader · doble clic = centro"></div><button id="xfB" title="Todo al plato B">B</button>
         <button id="xfMid" title="Crossfader al centro">‖</button><select id="xfCurve" title="Curva del crossfader"><option value="smooth">Curva suave</option><option value="sharp">Curva corte</option></select></div>
       <div class="xline"><span id="amState">AUTOMIX OFF</span>
+        <select id="sndSel" title="Perfil de sonido: Natural = limpio y sin compresión (solo iguala el volumen entre canciones); Volumen estable = además compresión suave; Club = estable + masterización"><option value="natural">🎧 Sonido natural</option><option value="estable">🎧 Volumen estable</option><option value="club">🎧 Club</option></select>
         <select id="mastSel" title="Masterización: compresión multibanda, cola, ecualización, excitador y amplitud estéreo"><option value="off">🎚 Master: sin procesar</option><option value="natural">🎚 Master: natural</option><option value="club">🎚 Master: club</option><option value="radio">🎚 Master: radio</option></select>
         <button id="btnLevel" title="Iguala el volumen entre canciones y lo mantiene estable (normalización + compresor + limitador + control automático)">🔊 VOL. IGUAL</button><span id="agcVal"></span>
         <button id="btnPlug" title="Plugins de sonido del master">🎛 Plugins</button>
@@ -175,6 +197,7 @@
       <label class="chk"><input type="checkbox" id="setLight"> Encender las luces de los platos</label>
       <div class="colors"><label>Luz A<input type="color" id="colA"></label><label>Luz B<input type="color" id="colB"></label></div></fieldset>
     <fieldset><legend>Estilo de los platos</legend>
+      <label>Interfaz<select id="setSkin"><option value="modern">Moderna (controladora)</option><option value="classic">Clásica (giradiscos y mesa de mezclas)</option></select></label>
       <label>Tipo de plato<select id="setPlat"><option value="jog">Jog de controladora (como la foto)</option><option value="tt">Giradiscos con brazo</option></select></label></fieldset>
     <fieldset><legend>Discos</legend>
       <div class="colors"><label>Disco A<input type="color" id="platA"></label><label>Disco B<input type="color" id="platB"></label><label>Nombre ZAHU DJ<input type="color" id="nameCol"></label></div>
@@ -187,6 +210,8 @@
   </div></section>
   <section class="spane" data-st="ia"><fieldset><legend>Inteligencia artificial (opcional)</legend>
       <label>Comando de Python<input id="setPy"></label>
+      <label>Separación de voz (Demucs)<select id="setAiModel"><option value="htdemucs_ft">Alta calidad: htdemucs_ft (recomendado, más lento)</option><option value="htdemucs">Rápida: htdemucs</option></select></label>
+      <label class="chk"><input type="checkbox" id="setAiClean"> Limpiar restos de voz en los instrumentos y ruidos de la IA después de separar</label>
       <label>Modelo de letras (Whisper)<select id="setWModel"><option value="tiny">tiny (muy rápido)</option><option value="base">base</option><option value="small">small (recomendado)</option><option value="medium">medium (más preciso)</option></select></label>
       <label>Idioma de las letras<select id="setWLang"><option value="">Automático</option><option value="es">Español</option><option value="en">Inglés</option><option value="fr">Francés</option><option value="it">Italiano</option><option value="pt">Portugués</option><option value="ja">Japonés</option></select></label>
       <div><button id="btnAiCheck">Comprobar IA</button> <button id="btnAiInstall" title="Crea una carpeta propia (zahu-ia) e instala Demucs y Whisper. Necesita Python y ffmpeg.">⬇ Instalar IA</button></div>
