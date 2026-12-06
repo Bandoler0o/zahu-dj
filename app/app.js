@@ -2762,6 +2762,11 @@ async function main() {
     setTimeout(scanAll, cached ? 2500 : 0);
   }
   initClassic();
+  if (host && host.appVersion) {
+    host.appVersion().then(v => $('#appVer').textContent = v);
+    $('#btnUpd').onclick = () => host.checkUpdates();
+    host.onUpdateProgress(({ pct, ver, done }) => { const now = Date.now(); if (done) toast(`Actualización ${ver} descargada.`); else if (pct === 0 || now - (window.__updT || 0) > 1500) { window.__updT = now; toast(`Descargando ZAHU DJ ${ver}… ${pct}%`, 1800); } });
+  } else { $('#appVer').textContent = '(navegador)'; $('#btnUpd').onclick = () => toast('Las actualizaciones automáticas funcionan en la app instalada.'); }
   await restoreState();
   if (!host) toast('Modo navegador: usa ＋ Carpeta o arrastra archivos. Para todas las funciones, instala la app.', 6000);
   if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listDevices(false);
