@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('zahu', {
   saveDialog: (name, filters) => ipcRenderer.invoke('save-dialog', name, filters),
   showItem: (p) => ipcRenderer.invoke('show-item', p),
   aiCheck: (py) => ipcRenderer.invoke('ai-check', py),
-  aiSeparate: (file, py, job) => ipcRenderer.invoke('ai-separate', file, py, job),
+  aiSeparate: (file, py, job, opts) => ipcRenderer.invoke('ai-separate', file, py, job, opts),
   aiLyrics: (file, opts, job) => ipcRenderer.invoke('ai-lyrics', file, opts, job),
   aiInstall: (py, job) => ipcRenderer.invoke('ai-install', py, job),
   aiCancel: (job) => ipcRenderer.invoke('ai-cancel', job),

@@ -166,20 +166,43 @@ function setupIpc() {
     return res;
   });
 
-  ipcMain.handle('ai-separate', async (e, file, py, job) => {
+  ipcMain.handle('ai-separate', async (e, file, py, job, opts) => {
+    opts = opts || {};
+    const model = /^[\w-]+$/.test(opts.model || '') ? opts.model : 'htdemucs_ft';
     const st = await fsp.stat(file);
     const out = path.join(cacheDir(), 'stems', hashOf(file + st.mtimeMs));
-    const dir = path.join(out, 'htdemucs', path.parse(file).name);
+    const dir = path.join(out, model, path.parse(file).name);
     const names = ['vocals', 'drums', 'bass', 'other'];
-    const stems = Object.fromEntries(names.map(n => [n, path.join(dir, n + '.wav')]));
-    if (names.every(n => fs.existsSync(stems[n]))) return stems;
-    e.sender.send('ai-progress', { job, pct: 0, msg: 'Cargando modelo de separación…' });
-    await runPy(py, ['-m', 'demucs', '-n', 'htdemucs', '-o', out, file], job, l => {
-      const m = /(\d{1,3})%\|/.exec(l);
-      if (m) e.sender.send('ai-progress', { job, pct: Number(m[1]), msg: 'Separando instrumentos y voz…' });
-    });
-    if (!names.every(n => fs.existsSync(stems[n]))) throw new Error('Demucs terminó pero no se encontraron las pistas separadas.');
-    return stems;
+    const at = d => Object.fromEntries(names.map(n => [n, path.join(d, n + '.wav')]));
+    const ok = d => names.every(n => fs.existsSync(path.join(d, n + '.wav')));
+    const clean = path.join(dir, 'limpio');
+    if (opts.clean !== false && ok(clean)) return at(clean);
+    if (!ok(dir)) {
+      e.sender.send('ai-progress', { job, pct: 0, msg: 'Cargando modelo de separación' + (model === 'htdemucs_ft' ? ' de alta calidad (la primera vez lo descarga)…' : '…') });
+      // htdemucs_ft hace 4 pasadas (una por pista); se muestra el avance total
+      let pass = 0, last = 0;
+      await runPy(py, ['-m', 'demucs', '-n', model, '--shifts', String(opts.shifts || 1), '--overlap', '0.25', '-o', out, file], job, l => {
+        const m = /(\d{1,3})%\|/.exec(l);
+        if (m) {
+          const v = Number(m[1]); if (v < last) pass++; last = v;
+          const parts = model === 'htdemucs_ft' ? 4 : 1, pct = Math.min(99, Math.round(((Math.min(pass, parts - 1) + v / 100) / parts) * (opts.clean === false ? 100 : 85)));
+          e.sender.send('ai-progress', { job, pct, msg: 'Separando voz e instrumentos…' });
+        }
+      });
+      if (!ok(dir)) throw new Error('Demucs terminó pero no se encontraron las pistas separadas.');
+    }
+    if (opts.clean === false) return at(dir);
+    try {
+      const scr = path.join(cacheDir(), 'limpiar_stems.py');
+      await fsp.writeFile(scr, await fsp.readFile(path.join(__dirname, 'limpiar_stems.py')));
+      e.sender.send('ai-progress', { job, pct: 86, msg: 'Limpiando restos de voz y ruidos de la IA…' });
+      await runPy(py, [scr, dir, clean, String(opts.strength ?? 0.6)], job, l => {
+        const m = /ZAHU-PCT (\d+)/.exec(l);
+        if (m) e.sender.send('ai-progress', { job, pct: 86 + Math.round(Number(m[1]) * 0.13), msg: 'Limpiando restos de voz y ruidos de la IA…' });
+      });
+      if (ok(clean)) return at(clean);
+    } catch (err) { console.warn('Limpieza no disponible:', err.message); }
+    return at(dir);
   });
 
   ipcMain.handle('ai-lyrics', async (e, file, opts, job) => {

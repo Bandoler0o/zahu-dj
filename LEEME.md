@@ -1,6 +1,24 @@
-# ZAHU DJ 1.3
+# ZAHU DJ 1.4
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
+
+## Novedades de la 1.4
+- **Interfaz clásica** (botón **🎛 Clásica** arriba, o Ajustes → Platos y aspecto). Tiene:
+  - arriba, las ondas de los dos platos, con zoom 1–4; arrastrando sobre una onda te mueves por esa canción;
+  - pantallas azules en cada plato con tiempo, tiempo restante, CUE 1, nivel, ganancia y tono;
+  - bucles de 1/32 a 128 tiempos, y bucle manual con IN, OUT y SALIR;
+  - CUES 1–4, efecto del plato (eco, flanger, filtro barrido, repetición o freno) y deslizador de ganancia;
+  - giradiscos con brazo y pitch al lado;
+  - en el centro, una mesa de mezclas: micro y talk over, dinámica del master, auriculares (CUE ↔ MASTER y volumen), dos canales con EQ, contador de BPM, botón CUE y fader, master con vúmetro L/R y EQ, y unidad de efectos (eco, eco dub, reverb o flanger, en el canal 1, el canal 2 o el master).
+  
+  Todo funciona. **📺 VÍDEO** muestra u oculta el vídeo en una ventana que puedes mover y cambiar de tamaño (⤢ = grande). Se recuerda en cada modo: en Música viene oculto y en Vídeo, visible.
+- **Sonido natural** (nuevo selector 🎧 junto a la masterización), que ahora es el modo por defecto. Iguala el volumen entre canciones sin comprimir ni limitar cada plato, así que el sonido queda limpio y con su dinámica original. «Volumen estable» añade una compresión suave y «Club» suma además la masterización.
+- **Limpieza IA** en cada plato (dentro de ✂ SEPARACIÓN VOZ / INSTRUMENTOS). Quita el siseo, el ruido de fondo y el brillo metálico de las canciones hechas o separadas con IA. Con 0 el sonido es el original.
+- **Separador de voz mejorado:**
+  - **Sin IA:** las máscaras están suavizadas y centradas en la banda de la voz. La batería y los golpes ya no se cuelan como «voz», y al quitar la voz se elimina más.
+  - **Con IA (✂ IA):** usa el modelo de alta calidad **htdemucs_ft** y después una limpieza que quita los restos de voz que se cuelan en los instrumentos (y al revés). Las pistas limpias siguen sumando exactamente la canción original. Se puede elegir modelo rápido o de alta calidad en Ajustes → IA. Las canciones que ya separaste antes se vuelven a separar una vez con el modelo nuevo.
+  - Las pistas IA se mantienen sincronizadas sin saltos ni chasquidos.
+- Los **vúmetros de aguja** de la interfaz moderna se pliegan con **▾ VÚMETROS** (desde la 1.3.2). En la interfaz clásica no tapan nada: se usan vúmetros LED.
 
 ## Novedades de la 1.3
 - **Modo Vídeo:** el vídeo vuelve a verse grande en el centro. El mezclador se pliega solo; con el botón 🎚 se muestra u oculta.
