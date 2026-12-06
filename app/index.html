@@ -213,6 +213,7 @@
       <label>Comando de Python<input id="setPy"></label>
       <label>Separación de voz (Demucs)<select id="setAiModel"><option value="htdemucs_ft">Alta calidad: htdemucs_ft (recomendado, más lento)</option><option value="htdemucs">Rápida: htdemucs</option></select></label>
       <label class="chk"><input type="checkbox" id="setAiClean"> Limpiar restos de voz en los instrumentos y ruidos de la IA después de separar</label>
+      <label class="chk"><input type="checkbox" id="setLyrSep"> Separar la voz antes de transcribir letras (mucho más preciso, tarda más)</label>
       <label>Modelo de letras (Whisper)<select id="setWModel"><option value="tiny">tiny (muy rápido)</option><option value="base">base</option><option value="small">small (recomendado)</option><option value="medium">medium (más preciso)</option></select></label>
       <label>Idioma de las letras<select id="setWLang"><option value="">Automático</option><option value="es">Español</option><option value="en">Inglés</option><option value="fr">Francés</option><option value="it">Italiano</option><option value="pt">Portugués</option><option value="ja">Japonés</option></select></label>
       <div><button id="btnAiCheck">Comprobar IA</button> <button id="btnAiInstall" title="Crea una carpeta propia (zahu-ia) e instala Demucs y Whisper. Necesita Python y ffmpeg.">⬇ Instalar IA</button></div>
@@ -226,15 +227,57 @@
   <div class="dlgfoot"><button id="setClose" class="primary">Cerrar</button></div>
 </dialog>
 
-<dialog id="dlgLyrics">
-  <h2>Escribir y sincronizar letra — Plato <span id="lyDeck">A</span></h2>
-  <p class="dim">Pega la letra (una línea por frase). Pulsa <b>Empezar</b> y, mientras suena, pulsa <kbd>Espacio</kbd> o <b>Marcar</b> justo cuando empiece cada línea.</p>
-  <textarea id="lyText" rows="10" placeholder="Pega aquí la letra…"></textarea>
-  <div class="lyNext">Siguiente: <b id="lyNextLine">—</b> <span id="lyCount" class="dim"></span></div>
-  <div class="dlgfoot">
-    <button id="lyStart">▶ Empezar</button><button id="lyMark" class="primary">Marcar (Espacio)</button><button id="lyUndo">Deshacer</button>
-    <span class="sp"></span><button id="lySave" class="primary">Guardar</button><button id="lyCancel">Cancelar</button>
+<dialog id="dlgLyrics" class="lyed">
+  <h2>Letra del karaoke — Plato <span id="lyDeck">A</span> · <span id="lyTitle" class="dim"></span></h2>
+  <div class="lyTop">
+    <button id="lyPlay" title="Reproducir / pausa (Espacio si no estás marcando)">▶</button><span id="lyTime" class="lymono">00:00.0</span>
+    <label title="Mueve toda la letra: negativo = más tarde, positivo = antes">Desfase <input type="range" id="lyOff" min="-3" max="3" step="0.05"></label><b id="lyOffV" class="lymono">0,00 s</b>
+    <button id="lyOffM" title="Letra 0,1 s más tarde">−0,1 s</button><button id="lyOffP" title="Letra 0,1 s antes">+0,1 s</button>
+    <span class="sp"></span>
+    <button id="lyAI" title="Escribe o pega la letra correcta y la IA pone cada palabra en su sitio escuchando la voz">🎯 Sincronizar con IA</button><button id="lyStyleB">🎨 Estilo</button>
   </div>
+  <canvas id="lyPrev"></canvas>
+  <div class="lyBody">
+    <div class="lyLeft"><div class="lyh">TEXTO · una línea por frase</div><textarea id="lyText" placeholder="Pega aquí la letra…"></textarea><button id="lyApply" title="Pasa el texto a la lista conservando los tiempos que ya tengas">↧ Pasar texto a la lista</button></div>
+    <div class="lyRight"><div class="lyh">LÍNEAS Y TIEMPOS <span class="dim">▶ escuchar · ⏱ poner la hora actual · −/+ mover 0,1 s · 🎯 marcar sus palabras</span></div><div id="lyRows"></div></div>
+  </div>
+  <div class="lyTap"><b>Marcar con Espacio:</b>
+    <button id="lyTapLines" title="Desde la línea elegida: pulsa Espacio justo cuando empieza cada línea">Inicio de cada línea</button>
+    <button id="lyTapWords" title="En la línea elegida: pulsa Espacio en cada palabra (Intro = fin de la línea)">Palabras de la línea elegida</button>
+    <button id="lyTapStop">■ Parar</button><span id="lyTapInfo"></span></div>
+  <div class="dlgfoot"><span class="dim">Los cambios se ven en directo en la pantalla.</span><span class="sp"></span><button id="lySave" class="primary">Guardar</button><button id="lyCancel">Cerrar sin guardar</button></div>
+</dialog>
+
+<dialog id="dlgKara" class="karadlg">
+  <h2>🎨 Estilo del karaoke</h2>
+  <canvas id="karaPrev" title="Vista previa"></canvas>
+  <div class="karagrid">
+    <fieldset><legend>Estilo rápido</legend><select id="kPreset"></select><button id="kReset">Restablecer</button></fieldset>
+    <fieldset><legend>Letra</legend>
+      <label>Fuente<select data-k="font"><option value="system-ui">Sistema</option><option value="Arial Black">Arial Black</option><option value="Impact">Impact</option><option value="Helvetica Neue">Helvetica</option><option value="Verdana">Verdana</option><option value="Trebuchet MS">Trebuchet</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times</option><option value="Courier New">Courier</option><option value="Comic Sans MS">Comic Sans</option><option value="Brush Script MT">Manuscrita</option><option value="__custom">Mi fuente (archivo)…</option></select></label>
+      <label class="kfile">Archivo de fuente (.ttf, .otf, .woff)<input type="file" id="kFontFile" accept=".ttf,.otf,.woff,.woff2"></label>
+      <label>Grosor<select data-k="weight" data-n="1"><option value="300">Fino</option><option value="500">Normal</option><option value="700">Negrita</option><option value="800">Extra</option><option value="900">Máximo</option></select></label>
+      <label>Tamaño <em data-v="size"></em><input type="range" data-k="size" data-n="1" min="50" max="220" step="5"></label>
+      <label>Espaciado <em data-v="spacing"></em><input type="range" data-k="spacing" data-n="1" min="-2" max="20" step="1"></label>
+      <label class="chk"><input type="checkbox" data-k="upper"> MAYÚSCULAS</label><label class="chk"><input type="checkbox" data-k="italic"> Cursiva</label></fieldset>
+    <fieldset><legend>Colores</legend>
+      <label>Cantado<input type="color" data-k="sung"></label><label>Por cantar<input type="color" data-k="unsung"></label>
+      <label>Contorno<input type="color" data-k="outline"></label><label>Grosor del contorno <em data-v="outW"></em><input type="range" data-k="outW" data-n="1" min="0" max="25"></label>
+      <label class="chk"><input type="checkbox" data-k="glow"> Brillo en lo cantado</label>
+      <label>Fondo<input type="color" data-k="boxColor"></label><label>Opacidad del fondo <em data-v="box"></em><input type="range" data-k="box" data-n="1" min="0" max="100"></label></fieldset>
+    <fieldset><legend>Posición y animación</legend>
+      <label>Posición<select data-k="pos"><option value="auto">Automática</option><option value="top">Arriba</option><option value="center">Centro</option><option value="bottom">Abajo</option><option value="custom">A mi gusto</option></select></label>
+      <label>Altura <em data-v="y"></em><input type="range" data-k="y" data-n="1" min="8" max="92"></label>
+      <label>Líneas a la vez<select data-k="lines" data-n="1"><option value="1">1 (solo la actual)</option><option value="2">2 (actual + siguiente)</option><option value="3">3 (anterior, actual y siguiente)</option></select></label>
+      <label>Alineación<select data-k="align"><option value="center">Centrada</option><option value="left">A la izquierda</option></select></label>
+      <label>Relleno<select data-k="effect"><option value="sweep">Barrido suave (letra a letra)</option><option value="word">Palabra entera</option></select></label>
+      <label class="chk"><input type="checkbox" data-k="grow"> Agrandar la palabra que se canta</label>
+      <label class="chk"><input type="checkbox" data-k="countdown"> Cuenta atrás (●●●) antes de cada estrofa</label></fieldset>
+    <fieldset><legend>Sincronía</legend>
+      <label>Retraso de tus altavoces <em data-v="lat"></em><input type="range" data-k="lat" data-n="1" min="-500" max="1000" step="10"></label>
+      <p class="dim">Súbelo si la letra va por delante de la voz en todas las canciones, por ejemplo con altavoces Bluetooth (unos 150–300 ms). Para una sola canción usa el Desfase del editor.</p></fieldset>
+  </div>
+  <div class="dlgfoot"><span class="sp"></span><button id="kClose" class="primary">Listo</button></div>
 </dialog>
 
 <dialog id="dlgAsk">

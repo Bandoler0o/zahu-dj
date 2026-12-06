@@ -916,29 +916,65 @@ function parseLRC(txt) {
   }
   return finishLyrics(lines.filter(l => l.text));
 }
-function finishLyrics(lines) {
+// sílabas aproximadas (grupos de vocales): el relleno avanza al ritmo en que se canta
+const syl = w => Math.max(1, (String(w).toLowerCase().match(/[aeiouáéíóúüyàèìòùâêîôûäëïöå]+/g) || []).length);
+function spreadWords(text, t0, t1) {
+  const ws = String(text).split(/\s+/).filter(Boolean); if (!ws.length) return [];
+  const wt = ws.map(w => syl(w) + 0.35), tot = wt.reduce((a, b) => a + b, 0); let t = t0;
+  return ws.map((w, i) => { const dd = (t1 - t0) * wt[i] / tot, o = { t, e: t + dd, w }; t += dd; return o; });
+}
+function finishLyrics(lines, offset = 0) {
   lines.sort((a, b) => a.t - b.t);
   lines.forEach((l, i) => {
-    const nx = lines[i + 1] ? lines[i + 1].t : l.t + 6;
+    const nx = lines[i + 1] ? lines[i + 1].t : l.t + 8;
     if (!l.words || !l.words.length) {
-      const ws = l.text.split(/\s+/).filter(Boolean), total = ws.reduce((s, w) => s + w.length + 1, 0);
-      const span = Math.min(nx - l.t, 0.42 * ws.length + 1.2); let t = l.t;
-      l.words = ws.map(w => { const d = span * (w.length + 1) / total, o = { t, e: t + d, w }; t += d; return o; });
-    } else l.words.forEach((w, j) => { if (w.e == null) w.e = l.words[j + 1] ? l.words[j + 1].t : Math.min(nx, w.t + 0.8); });
-    l.e = Math.max(l.words[l.words.length - 1].e, l.t + 0.5);
+      const n = l.text.split(/\s+/).filter(Boolean).length, sy = l.text.split(/\s+/).reduce((a, w) => a + syl(w), 0);
+      const span = clamp(Math.min(nx - l.t - 0.15, sy * 0.36 + n * 0.12 + 1.2), 0.3, 30);
+      l.words = spreadWords(l.text, l.t, l.t + span);
+    } else l.words.forEach((w, j) => { if (w.e == null || w.e <= w.t) w.e = l.words[j + 1] ? l.words[j + 1].t : Math.min(nx, w.t + 0.8); });
+    l.e = Math.max(l.words[l.words.length - 1].e, l.t + 0.3);
   });
-  return { lines };
+  return { lines, offset };
 }
 function whisperToLyrics(j) {
-  const lines = (j.segments || []).map(s => ({
-    t: s.start, text: s.text.trim(),
-    words: (s.words || []).map(w => ({ t: w.start, e: w.end, w: String(w.word).trim() })).filter(w => w.w)
-  })).filter(l => l.text);
+  // las frases largas de Whisper se parten en pausas o cada ~8 palabras para que se lean bien
+  const lines = [];
+  for (const s of j.segments || []) {
+    const ws = (s.words || []).map(w => ({ t: w.start, e: w.end, w: String(w.word).trim() })).filter(w => w.w);
+    if (!ws.length) { if (s.text.trim()) lines.push({ t: s.start, text: s.text.trim(), words: null }); continue; }
+    let cur = [];
+    const flush = () => { if (cur.length) lines.push({ t: cur[0].t, text: cur.map(w => w.w).join(' '), words: cur }); cur = []; };
+    ws.forEach((w, k) => { if (cur.length && (w.t - cur[cur.length - 1].e > 0.7 || cur.length >= 8 && /[,.;:!?]$/.test(cur[cur.length - 1].w) || cur.length >= 11)) flush(); cur.push(w); if (k === ws.length - 1) flush(); });
+  }
+  return finishLyrics(lines);
+}
+// Pone los tiempos de las palabras de Whisper a una letra escrita a mano (alineación palabra a palabra)
+const normW = w => String(w).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]/g, '');
+function alignLyrics(textLines, wj) {
+  const ref = []; textLines.forEach((tx, li) => tx.split(/\s+/).filter(Boolean).forEach(w => ref.push({ w, n: normW(w), li })));
+  const hyp = []; for (const s of wj.segments || []) for (const w of s.words || []) { const n = normW(w.word); if (n) hyp.push({ n, t: w.start, e: w.end }); }
+  const R = ref.length, Hn = hyp.length; if (!R || !Hn) return null;
+  const sim = (a, b) => { if (a === b) return 1; if (!a || !b) return 0; const m = Math.max(a.length, b.length); let c = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) c++; return c / m > 0.5 ? 0.6 : 0; };
+  const D = Array.from({ length: R + 1 }, () => new Float32Array(Hn + 1)), B = Array.from({ length: R + 1 }, () => new Uint8Array(Hn + 1));
+  for (let i = 1; i <= R; i++) { D[i][0] = -0.4 * i; B[i][0] = 1; } for (let j = 1; j <= Hn; j++) { D[0][j] = -0.4 * j; B[0][j] = 2; }
+  for (let i = 1; i <= R; i++) for (let j = 1; j <= Hn; j++) {
+    const m = D[i - 1][j - 1] + (sim(ref[i - 1].n, hyp[j - 1].n) || -0.6), u = D[i - 1][j] - 0.4, l = D[i][j - 1] - 0.4;
+    if (m >= u && m >= l) { D[i][j] = m; B[i][j] = 0; } else if (u >= l) { D[i][j] = u; B[i][j] = 1; } else { D[i][j] = l; B[i][j] = 2; }
+  }
+  for (let i = R, j = Hn; i > 0 || j > 0;) { const b = B[i][j]; if (i > 0 && j > 0 && b === 0) { if (sim(ref[i - 1].n, hyp[j - 1].n) > 0) { ref[i - 1].t = hyp[j - 1].t; ref[i - 1].e = hyp[j - 1].e; } i--; j--; } else if (i > 0 && (b === 1 || j === 0)) i--; else j--; }
+  // las palabras sin pareja se reparten entre sus vecinas con tiempo
+  let k = 0; while (k < R) {
+    if (ref[k].t != null) { k++; continue; }
+    let e = k; while (e < R && ref[e].t == null) e++;
+    const a = k > 0 ? ref[k - 1].e : (e < R ? Math.max(0, ref[e].t - (e - k) * 0.4) : 0), b = e < R ? ref[e].t : a + (e - k) * 0.4, st = (b - a) / (e - k);
+    for (let q = k; q < e; q++) { ref[q].t = a + st * (q - k); ref[q].e = ref[q].t + st; } k = e;
+  }
+  const lines = textLines.map((tx, li) => { const ws = ref.filter(r => r.li === li); return ws.length ? { t: ws[0].t, text: tx, words: ws.map(r => ({ t: r.t, e: r.e, w: r.w })) } : null; }).filter(Boolean);
   return finishLyrics(lines);
 }
 const lrcTime = s => `${pad2(Math.floor(s / 60))}:${pad2(Math.floor(s % 60))}.${pad2(Math.floor(s * 100 % 100))}`;
 function toLRC(ly, t) {
-  const head = t ? `[ti:${t.title}]\n[ar:${t.artist}]\n[re:ZAHU DJ]\n` : '';
+  const head = (t ? `[ti:${t.title}]\n[ar:${t.artist}]\n[re:ZAHU DJ]\n` : '') + (ly.offset ? `[offset:${Math.round(ly.offset * 1000)}]\n` : '');
   return head + ly.lines.map(l => `[${lrcTime(l.t)}]` + (l.words && l.words.length ? l.words.map(w => `<${lrcTime(w.t)}>${w.w}`).join(' ') : l.text)).join('\n');
 }
 async function saveLyrics(d, ly) {
@@ -1127,7 +1163,12 @@ function bindDeck(d) {
   ui.cln.input.addEventListener('input', () => { d.setClean(Number(ui.cln.input.value)); });
   ui.cln.input.addEventListener('dblclick', () => d.setClean(0));
   q('.srst').onclick = () => { STEMS.forEach(([k]) => d.stemVals[k] = 100); d.applyStems(); };
-  ui.kara.onclick = () => { d.stemVals.voz = d.stemVals.voz === 0 ? 100 : 0; d.applyStems(); if (d.stemVals.voz === 0 && !settings.lyricsOn) { settings.lyricsOn = true; $('#lyrOn').checked = true; saveSettings(); } };
+  ui.kara.onclick = () => {
+    const on = d.stemVals.voz !== 0;
+    d.stemVals.voz = on ? 0 : 100;
+    // con IA, la pista de voz tiene voz principal (centro) y coros/reverberación (lados): se quitan las dos
+    d.stemVals.coros = on ? (d.stems ? 0 : 55) : 100; d.applyStems();
+    if (on && !d.stems && !CX.karaTip) { CX.karaTip = true; toast(host ? 'Sin IA la voz baja mucho pero no desaparece del todo. Para quitarla del todo pulsa ✂ IA (o 🤖 Transcribir con IA, que también la separa).' : 'Sin IA la voz baja mucho pero no desaparece del todo; para quitarla del todo hace falta la app con IA.', 8000); } if (d.stemVals.voz === 0 && !settings.lyricsOn) { settings.lyricsOn = true; $('#lyrOn').checked = true; saveSettings(); } };
   ui.ai.onclick = () => d.stems ? (d.clearStems(), d.updTitle(), toast('Separación IA desactivada.')) : aiSeparate(d);
   // tempo
   ui.tf.addEventListener('input', () => { d._glide = null; d.setTempo(Number(ui.tf.value)); });
@@ -1482,35 +1523,82 @@ function drawViz(g, W, H) {
   }
   g.globalAlpha = ga;
 }
-function drawLyrics(g, W, H) {
-  const d = leadDeck(); if (!d || !d.lyrics) return;
-  const L = d.lyrics.lines, t = d.time + 0.05; let i = -1;
+/* ---- karaoke: estilo personalizable ---- */
+const KARA_DEF = { font: 'system-ui', weight: 800, italic: false, size: 100, upper: false, spacing: 0,
+  sung: '#ffc62e', unsung: '#ffffff', outline: '#000000', outW: 9, glow: true, box: 55, boxColor: '#000000',
+  pos: 'auto', y: 52, lines: 3, align: 'center', effect: 'sweep', grow: false, countdown: true, lat: 0 };
+const KARA_PRESETS = {
+  'Clásico amarillo': {},
+  'TV karaoke': { sung: '#3aa0ff', unsung: '#ffffff', outline: '#0a1a40', outW: 12, glow: false, box: 0, font: 'Arial Black', weight: 900 },
+  'Neón': { sung: '#ff3df2', unsung: '#7ff6ff', outline: '#14001f', outW: 6, glow: true, box: 30, boxColor: '#12001a', font: 'Trebuchet MS', effect: 'sweep', grow: true },
+  'Fiesta grande': { size: 140, upper: true, font: 'Impact', weight: 400, sung: '#35d07f', unsung: '#ffffff', outW: 12, box: 0, lines: 2, grow: true },
+  'Minimal': { font: 'Helvetica Neue', weight: 500, sung: '#ffffff', unsung: '#8a9099', outW: 0, glow: false, box: 0, lines: 2, effect: 'word' },
+  'Elegante': { font: 'Georgia', weight: 700, italic: true, sung: '#f3d28b', unsung: '#e8e8e8', outline: '#1a1206', outW: 6, glow: true, box: 40, boxColor: '#120c04' }
+};
+const kara = () => { settings.kara = Object.assign({}, KARA_DEF, settings.kara || {}); return settings.kara; };
+let karaFontOK = false;
+async function loadKaraFont() {
+  try { const buf = await idb.get('karafont'); if (!buf) return; const f = new FontFace('ZahuKara', buf); await f.load(); document.fonts.add(f); karaFontOK = true; } catch { karaFontOK = false; }
+}
+const karaFamily = K => K.font === '__custom' ? (karaFontOK ? '"ZahuKara", system-ui' : 'system-ui') : `"${K.font}", system-ui, sans-serif`;
+// Retraso entre lo que reproduce el plato y lo que llega a los altavoces
+function audioLatency(d) {
+  let l = (ctx && (ctx.outputLatency || 0) + (ctx.baseLatency || 0)) || 0;
+  if (d && d.sep && d.net && d.net.gain.value > 0.5) l += 2048 / ctx.sampleRate;
+  return l;
+}
+function lyricTime(d) { const ly = d.lyrics; return d.time - audioLatency(d) - (kara().lat || 0) / 1000 + ((ly && ly.offset) || 0); }
+
+function drawLyrics(g, W, H, src) {
+  const d = src ? null : leadDeck(); const ly = src ? src.lyrics : d && d.lyrics; if (!ly || !ly.lines || !ly.lines.length) return;
+  const K = kara(), L = ly.lines, t = src ? src.t : lyricTime(d); let i = -1;
   for (let k = 0; k < L.length; k++) { if (L[k].t <= t) i = k; else break; }
-  const fs = Math.round(H * 0.068), cyBase = settings.mode === 'video' && d.track.kind === 'video' ? H * 0.78 : H * 0.52;
-  const ga = g.globalAlpha; g.globalAlpha = 1;
-  const boxH = fs * 3.9; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, cyBase - boxH / 2, W, boxH);
-  g.textBaseline = 'middle'; g.textAlign = 'left';
+  const isVid = src ? !!src.video : settings.mode === 'video' && d.track.kind === 'video';
+  const fs = Math.round((src && src.fs ? src.fs : H * 0.068) * K.size / 100);
+  const yf = src && src.y ? src.y : K.pos === 'auto' ? (isVid ? 0.78 : 0.52) : K.pos === 'top' ? 0.2 : K.pos === 'center' ? 0.5 : K.pos === 'bottom' ? 0.8 : K.y / 100;
+  const cy = H * yf, nL = K.lines, ga = g.globalAlpha; g.globalAlpha = 1;
+  const rows = nL === 1 ? 1.4 : nL === 2 ? 2.7 : 3.9;
+  if (K.box > 0) { g.fillStyle = rgba(K.boxColor, K.box / 100); g.fillRect(0, cy - fs * rows / 2 - (nL === 2 ? fs * 0.6 : 0), W, fs * rows); }
+  g.textBaseline = 'middle';
+  const fam = karaFamily(K), fnt = s => `${K.italic ? 'italic ' : ''}${K.weight} ${Math.round(s)}px ${fam}`;
+  const T = s => K.upper ? s.toLocaleUpperCase('es-ES') : s;
+  try { g.letterSpacing = (K.spacing || 0) + 'px'; } catch { }
   const drawLine = (line, y, size, mode) => {
-    if (!line) return;
-    g.font = `800 ${size}px system-ui`; const sp = g.measureText(' ').width;
-    const ws = line.words; let total = ws.reduce((s, w) => s + g.measureText(w.w).width + sp, -sp);
-    let sc = 1; if (total > W * 0.94) { sc = W * 0.94 / total; size = Math.floor(size * sc); g.font = `800 ${size}px system-ui`; total = ws.reduce((s, w) => s + g.measureText(w.w).width, 0) + sp * sc * (ws.length - 1); }
-    const sp2 = g.measureText(' ').width; let x = (W - total) / 2;
+    if (!line || !line.words || !line.words.length) return;
+    g.font = fnt(size); let sp = g.measureText(' ').width * (K.grow ? 1.7 : 1);
+    const ws = line.words; let total = ws.reduce((s, w) => s + g.measureText(T(w.w)).width + sp, -sp);
+    if (total > W * 0.94) { size = Math.floor(size * W * 0.94 / total); g.font = fnt(size); sp = g.measureText(' ').width * (K.grow ? 1.7 : 1); total = ws.reduce((s, w) => s + g.measureText(T(w.w)).width + sp, -sp); }
+    let x = K.align === 'left' ? W * 0.04 : (W - total) / 2;
+    const alpha = mode === 'cur' ? 1 : mode === 'prev' ? 0.35 : 0.6;
     for (const w of ws) {
-      const ww = g.measureText(w.w).width;
-      g.fillStyle = mode === 'cur' ? 'rgba(255,255,255,.92)' : mode === 'prev' ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.5)';
-      g.lineWidth = Math.max(2, size * 0.09); g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(w.w, x, y); g.fillText(w.w, x, y);
-      if (mode === 'cur') {
-        const pr = clamp((t - w.t) / Math.max(0.05, w.e - w.t), 0, 1);
-        if (pr > 0) { g.save(); g.beginPath(); g.rect(x, y - size, ww * pr, size * 2); g.clip(); g.fillStyle = '#ffc62e'; g.fillText(w.w, x, y); g.restore(); }
+      const tx = T(w.w), ww = g.measureText(tx).width;
+      const pr = mode === 'cur' ? (K.effect === 'word' ? (t >= w.t ? 1 : 0) : clamp((t - w.t) / Math.max(0.05, w.e - w.t), 0, 1)) : mode === 'prev' ? 1 : 0;
+      const active = mode === 'cur' && t >= w.t && t < w.e;
+      g.save();
+      if (K.grow && active) { const s = 1 + 0.08 * Math.sin(Math.min(1, (t - w.t) / 0.18) * Math.PI / 2); g.translate(x + ww / 2, y); g.scale(s, s); g.translate(-(x + ww / 2), -y); }
+      g.globalAlpha = alpha;
+      if (K.outW > 0) { g.lineWidth = Math.max(1, size * K.outW / 100); g.lineJoin = 'round'; g.strokeStyle = K.outline; g.strokeText(tx, x, y); }
+      g.fillStyle = mode === 'prev' ? K.sung : K.unsung; g.fillText(tx, x, y);
+      if (pr > 0 && mode === 'cur') {
+        g.save(); g.beginPath(); g.rect(x - 2, y - size, (ww + 4) * pr, size * 2); g.clip();
+        if (K.glow) { g.shadowColor = K.sung; g.shadowBlur = size * 0.35; }
+        g.fillStyle = K.sung; g.fillText(tx, x, y); g.restore();
       }
-      x += ww + sp2;
+      g.restore();
+      x += ww + sp;
     }
   };
-  if (i < 0) { drawLine(L[0], cyBase, fs * 0.85, 'next'); g.globalAlpha = ga; return; }
-  drawLine(L[i - 1], cyBase - fs * 1.25, fs * 0.6, 'prev');
-  drawLine(L[i], cyBase, fs, t > L[i].e + 0.6 ? 'prev' : 'cur');
-  drawLine(L[i + 1], cyBase + fs * 1.25, fs * 0.7, 'next');
+  const next = i < 0 ? L[0] : L[i + 1];
+  if (K.countdown && next && (i < 0 || t > L[i].e) && next.t - t < 4 && next.t - t > 0.15 && (i < 0 || next.t - L[i].e > 3)) {
+    const n = Math.ceil(next.t - t); g.fillStyle = K.sung; const r = fs * 0.14;
+    for (let k = 0; k < Math.min(3, n); k++) { g.beginPath(); g.arc(W / 2 + (k - 1) * r * 3.2, cy - fs * (nL === 1 ? 0.95 : 1.9), r, 0, 7); g.fill(); }
+  }
+  if (i < 0) { drawLine(L[0], cy, fs * 0.85, 'next'); g.globalAlpha = ga; return; }
+  const curMode = t > L[i].e + 0.6 ? 'prev' : 'cur';
+  if (nL === 1) drawLine(curMode === 'cur' ? L[i] : L[i + 1], cy, fs, curMode === 'cur' ? 'cur' : 'next');
+  else if (nL === 2) { drawLine(L[i], cy - fs * 0.6, fs, curMode); drawLine(L[i + 1], cy + fs * 0.7, fs * 0.75, 'next'); }
+  else { drawLine(L[i - 1], cy - fs * 1.25, fs * 0.6, 'prev'); drawLine(L[i], cy, fs, curMode); drawLine(L[i + 1], cy + fs * 1.25, fs * 0.7, 'next'); }
+  try { g.letterSpacing = '0px'; } catch { }
   g.globalAlpha = ga;
 }
 /* ---- pantalla de la controladora (modo Música) ---- */
@@ -2178,16 +2266,17 @@ async function aiSeparate(d) {
   } catch (e) { d.status(''); toast('Separación IA fallida: ' + shortErr(e), 7000); }
   delete aiJobs[job];
 }
-async function aiLyrics(d) {
+async function aiLyrics(d, opts = {}) {
   if (!d.track) return toast('Carga primero una canción.');
   if (!host || !d.track.path) return needApp();
   const job = 'lyr' + uid(); aiJobs[job] = d; const tok = d.loadToken, t = d.track;
   d.status('Preparando transcripción… (la primera vez descarga el modelo)');
   try {
+    if (!t.stems && settings.lyrSep !== false) { delete aiJobs[job]; await aiSeparate(d); aiJobs[job] = d; if (tok !== d.loadToken) return; d.status('Transcribiendo la voz separada…'); }
     const file = t.stems ? t.stems.vocals : t.path;
     const j = await host.aiLyrics(file, { py: settings.py, model: settings.wModel, lang: settings.wLang }, job);
-    const ly = whisperToLyrics(j); if (!ly.lines.length) throw new Error('No se detectó letra.');
-    if (tok === d.loadToken) { await saveLyrics(d, ly); d.status('🎤 Letra transcrita. Revisa que esté bien: puedes corregirla en LETRA → Escribir y sincronizar.'); }
+    const ly = opts.text ? alignLyrics(opts.text, j) : whisperToLyrics(j); if (!ly || !ly.lines.length) throw new Error('No se detectó letra.');
+    if (tok === d.loadToken) { await saveLyrics(d, ly); d.status(opts.text ? '🎯 Tu letra está sincronizada con la voz. Si algo no cuadra, corrígelo en 📝 → Editar letra y tiempos.' : '🎤 Letra transcrita. Si algo falla, corrígelo en 📝 → Editar letra y tiempos.'); if (opts.done) opts.done(ly); }
     else store.set('lyr:' + t.id, ly);
   } catch (e) { d.status(''); toast('Transcripción fallida: ' + shortErr(e), 7000); }
   delete aiJobs[job];
@@ -2204,7 +2293,7 @@ function shortErr(e) {
 /* ---------------- menú de letras y editor de sincronización ---------------- */
 function lyricsMenu(d, btn) {
   const m = $('#menu'), r = btn.getBoundingClientRect();
-  m.innerHTML = `<button data-l="ai">🤖 Transcribir con IA (Whisper)</button><button data-l="lrc">📂 Cargar archivo .lrc…</button><button data-l="sync">✍️ Escribir y sincronizar…</button>${d.lyrics ? '<button data-l="exp">⇩ Exportar .lrc…</button><button data-l="del">🗑 Quitar letra</button>' : ''}`;
+  m.innerHTML = `<button data-l="sync">✏️ Editar letra y tiempos…</button><button data-l="ai">🤖 Transcribir con IA (separa la voz y la escucha)</button><button data-l="own">🎯 Sincronizar mi letra con IA…</button><button data-l="lrc">📂 Cargar archivo .lrc…</button><button data-l="style">🎨 Estilo del karaoke…</button>${d.lyrics ? '<button data-l="exp">⇩ Exportar .lrc…</button><button data-l="del">🗑 Quitar letra</button>' : ''}`;
   m.style.display = 'block'; m.style.left = Math.min(innerWidth - 230, r.left) + 'px'; m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
   m.onclick = async e => {
     const a = e.target.closest('[data-l]'); if (!a) return; m.style.display = 'none';
@@ -2213,34 +2302,179 @@ function lyricsMenu(d, btn) {
       case 'ai': aiLyrics(d); break;
       case 'lrc': { const inp = $('#lrcIn'); inp.onchange = async () => { const f = inp.files[0]; inp.value = ''; if (!f) return; const ly = parseLRC(await f.text()); if (!ly.lines.length) return toast('Ese archivo no tiene marcas de tiempo LRC.'); saveLyrics(d, ly); toast('Letra cargada.'); }; inp.click(); break; }
       case 'sync': openLyricEditor(d); break;
+      case 'own': openLyricEditor(d); toast('Pega la letra correcta a la izquierda y pulsa 🎯 Sincronizar con IA.', 6000); break;
+      case 'style': openKaraStyle(); break;
       case 'exp': saveBlob(new Blob([toLRC(d.lyrics, d.track)], { type: 'text/plain' }), d.track.name.replace(/\.[^.]+$/, '') + '.lrc', [{ name: 'LRC', extensions: ['lrc'] }]); break;
       case 'del': d.lyrics = null; localStorage.removeItem('zahu.lyr:' + d.track.id); d.updTitle(); break;
     }
   };
 }
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('.lyr')) $('#menu').style.display = 'none'; });
-const LE = { d: null, marks: [], lines: [], on: false };
+/* ---- editor de letra y tiempos ---- */
+const LE = { d: null, ly: null, orig: null, sel: 0, tap: null, raf: 0 };
+const cloneLy = ly => JSON.parse(JSON.stringify(ly || { lines: [], offset: 0 }));
+const fmtL = t => `${pad2(Math.floor(Math.max(0, t) / 60))}:${pad2(Math.floor(Math.max(0, t) % 60))}.${pad2(Math.floor(Math.max(0, t) * 100 % 100))}`;
+function leMark() { const d = LE.d; return Math.max(0, d.time - audioLatency(d) - (kara().lat || 0) / 1000 + (LE.ly.offset || 0) - 0.08); }
+function leFinish() { const off = LE.ly.offset || 0; LE.ly = finishLyrics(LE.ly.lines.filter(l => l.text), off); LE.d.lyrics = LE.ly.lines.length ? LE.ly : null; }
+function leShift(l, dt) { l.t = Math.max(0, l.t + dt); (l.words || []).forEach(w => { w.t = Math.max(0, w.t + dt); w.e = Math.max(w.t, w.e + dt); }); }
+function leSetText(l, text) {
+  text = text.replace(/\s+/g, ' ').trim(); const ws = text.split(' ').filter(Boolean);
+  if (l.words && l.words.length === ws.length) l.words.forEach((w, i) => w.w = ws[i]);
+  else l.words = spreadWords(text, l.t, Math.max(l.e || 0, l.t + 0.3 * ws.length + 0.8));
+  l.text = text;
+}
 function openLyricEditor(d) {
-  LE.d = d; LE.marks = []; LE.on = false;
-  $('#lyDeck').textContent = d.id; $('#lyText').value = d.lyrics ? d.lyrics.lines.map(l => l.text).join('\n') : '';
-  updLE(); $('#dlgLyrics').showModal();
+  if (!d.track) return toast('Carga primero una canción.');
+  LE.d = d; LE.orig = d.lyrics; LE.ly = cloneLy(d.lyrics); LE.ly.offset = LE.ly.offset || 0; LE.sel = 0; LE.tap = null;
+  if (!settings.lyricsOn) { settings.lyricsOn = true; $('#lyrOn').checked = true; saveSettings(); }
+  $('#lyDeck').textContent = d.id; $('#lyTitle').textContent = d.track.title;
+  $('#lyText').value = LE.ly.lines.map(l => l.text).join('\n');
+  $('#lyOff').value = LE.ly.offset; leRender(); leTapInfo();
+  $('#dlgLyrics').showModal();
+  cancelAnimationFrame(LE.raf); const loop = () => { if (!$('#dlgLyrics').open) return; leTick(); LE.raf = requestAnimationFrame(loop); }; loop();
 }
-function updLE() {
-  LE.lines = $('#lyText').value.split('\n').map(s => s.trim()).filter(Boolean);
-  $('#lyNextLine').textContent = LE.lines[LE.marks.length] || (LE.lines.length ? '✔ Todas marcadas' : '—');
-  $('#lyCount').textContent = `(${LE.marks.length}/${LE.lines.length})`;
+function leRender() {
+  const L = LE.ly.lines;
+  $('#lyOffV').textContent = (LE.ly.offset >= 0 ? '+' : '') + LE.ly.offset.toFixed(2).replace('.', ',') + ' s';
+  $('#lyRows').innerHTML = L.length ? L.map((l, i) => `<div class="lyrow${i === LE.sel ? ' sel' : ''}" data-i="${i}"><button data-a="play" title="Escuchar desde un poco antes">▶</button><input class="lt" value="${fmtL(l.t)}" title="Inicio (mm:ss.cc)"><button data-a="now" title="Poner aquí la hora actual">⏱</button><button data-a="m" title="0,1 s antes">−</button><button data-a="p" title="0,1 s después">+</button><input class="lx" value="${esc(l.text)}"><button data-a="w" title="Marcar sus palabras con Espacio">🎯</button><button data-a="ins" title="Añadir una línea debajo">＋</button><button data-a="del" title="Borrar la línea">✕</button></div>`).join('')
+    : '<div class="dim" style="padding:12px">No hay líneas. Pega la letra a la izquierda y pulsa «Pasar texto a la lista», o usa 🎯 Sincronizar con IA.</div>';
 }
-$('#lyText').addEventListener('input', updLE);
-$('#lyStart').onclick = () => { LE.marks = []; LE.on = true; LE.d.seek(LE.d.inPt); LE.d.play(); updLE(); $('#lyMark').focus(); };
-$('#lyMark').onclick = () => { if (!LE.on) { LE.on = true; if (!LE.d.playing) LE.d.play(); } if (LE.marks.length < LE.lines.length) LE.marks.push(LE.d.time - 0.15); updLE(); };
-$('#lyUndo').onclick = () => { LE.marks.pop(); updLE(); };
-$('#lyCancel').onclick = () => $('#dlgLyrics').close();
-$('#lySave').onclick = () => {
-  if (!LE.marks.length) return toast('Marca al menos una línea mientras suena la canción.');
-  const ly = finishLyrics(LE.marks.map((t, i) => ({ t: Math.max(0, t), text: LE.lines[i], words: null })));
-  saveLyrics(LE.d, ly); $('#dlgLyrics').close(); toast('Letra sincronizada y guardada.');
+function leTick() {
+  const d = LE.d, t = d.time - audioLatency(d) - (kara().lat || 0) / 1000 + (LE.ly.offset || 0);
+  $('#lyTime').textContent = fmtT(d.time); $('#lyPlay').textContent = d.playing ? '❚❚' : '▶';
+  const L = LE.ly.lines; let cur = -1; for (let k = 0; k < L.length; k++) { if (L[k].t <= t) cur = k; else break; }
+  if (cur !== LE._cur) { LE._cur = cur; $$('#lyRows .lyrow').forEach((r, i) => r.classList.toggle('now', i === cur)); const r = $(`#lyRows .lyrow[data-i="${cur}"]`); if (r && d.playing && !LE.tap) r.scrollIntoView({ block: 'nearest' }); }
+  const cv = $('#lyPrev'), dp = devicePixelRatio || 1, W = Math.round(cv.clientWidth * dp), H = Math.round(cv.clientHeight * dp);
+  if (W && H) { if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const g = cv.getContext('2d'); g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H); drawLyrics(g, W, H, { lyrics: LE.ly, t, video: false, fs: H * 0.24, y: 0.5 }); }
+}
+function leTapInfo() {
+  const T = LE.tap, L = LE.ly.lines, el = $('#lyTapInfo');
+  if (!T) { el.textContent = ' Elige una línea (clic) y un modo.'; el.className = 'dim'; return; }
+  el.className = 'lytapon';
+  if (T.mode === 'lines') el.textContent = T.i < L.length ? ` ● Espacio cuando empiece: «${L[T.i].text}»` : ' ✔ Todas las líneas marcadas';
+  else { const l = L[T.li], w = l && l.words[T.wi]; el.textContent = w ? ` ● Espacio en: «${w.w}»  (${T.wi + 1}/${l.words.length})` : ' ● Pulsa Espacio o Intro cuando termine la línea'; }
+}
+function leTap(enter) {
+  const T = LE.tap, L = LE.ly.lines; if (!T) return;
+  const now = leMark();
+  if (T.mode === 'lines') {
+    if (T.i >= L.length) return; const l = L[T.i]; leShift(l, now - l.t); l.words = null; T.i++;
+    if (T.i >= L.length) LE.tap = null;
+    leFinish();
+  } else {
+    const l = L[T.li]; if (!l) { LE.tap = null; return; }
+    if (T.wi < l.words.length && !enter) { const w = l.words[T.wi]; if (T.wi === 0) l.t = now; w.t = now; if (T.wi > 0) l.words[T.wi - 1].e = now; w.e = now + 0.6; T.wi++; }
+    else { const last = l.words[l.words.length - 1]; last.e = Math.max(last.t + 0.1, now); l.e = last.e; LE.tap = null; }
+    LE.ly.lines.forEach(x => x.e = x.words && x.words.length ? x.words[x.words.length - 1].e : x.t + 1);
+    LE.d.lyrics = LE.ly;
+  }
+  leRender(); leTapInfo();
+}
+$('#lyRows').addEventListener('click', e => {
+  const row = e.target.closest('.lyrow'); if (!row) return; const i = Number(row.dataset.i), L = LE.ly.lines, l = L[i];
+  if (LE.sel !== i) { LE.sel = i; $$('#lyRows .lyrow').forEach(r => r.classList.toggle('sel', r === row)); }
+  const b = e.target.closest('button'); if (!b) return; const d = LE.d;
+  switch (b.dataset.a) {
+    case 'play': d.seek(Math.max(0, l.t - (LE.ly.offset || 0) - 1.5)); d.play(); return;
+    case 'now': leShift(l, leMark() - l.t); break;
+    case 'm': leShift(l, -0.1); break;
+    case 'p': leShift(l, 0.1); break;
+    case 'w': LE.tap = { mode: 'words', li: i, wi: 0 }; d.seek(Math.max(0, l.t - (LE.ly.offset || 0) - 2)); d.play(); leTapInfo(); return;
+    case 'ins': { const t0 = l.e + 0.3, nx = L[i + 1] ? L[i + 1].t : t0 + 3; L.splice(i + 1, 0, { t: Math.min(t0, nx - 0.1), text: '…', words: null }); LE.sel = i + 1; break; }
+    case 'del': L.splice(i, 1); LE.sel = Math.max(0, i - 1); break;
+  }
+  leFinish(); leRender(); $('#lyText').value = LE.ly.lines.map(x => x.text).join('\n');
+});
+$('#lyRows').addEventListener('change', e => {
+  const row = e.target.closest('.lyrow'); if (!row) return; const l = LE.ly.lines[Number(row.dataset.i)];
+  if (e.target.classList.contains('lt')) { const v = parseT(e.target.value); if (v != null) leShift(l, v - l.t); }
+  if (e.target.classList.contains('lx')) leSetText(l, e.target.value);
+  leFinish(); leRender(); $('#lyText').value = LE.ly.lines.map(x => x.text).join('\n');
+});
+$('#lyApply').onclick = () => {
+  const tx = $('#lyText').value.split('\n').map(x => x.trim()).filter(Boolean), L = LE.ly.lines;
+  if (!tx.length) return toast('Escribe o pega la letra primero.');
+  let lastT = L.length ? L[L.length - 1].t : (LE.d.inPt || 0);
+  const out = tx.map((text, i) => { if (L[i]) { const l = L[i]; leSetText(l, text); return l; } lastT += 3; return { t: lastT, text, words: null }; });
+  LE.ly.lines = out; leFinish(); leRender();
+  if (tx.length > L.length) toast(`${tx.length - L.length} líneas nuevas sin tiempo: márcalas con «Inicio de cada línea» o con 🎯 Sincronizar con IA.`, 6000);
 };
-$('#dlgLyrics').addEventListener('keydown', e => { if (e.code === 'Space' && document.activeElement !== $('#lyText')) { e.preventDefault(); $('#lyMark').click(); } });
+$('#lyOff').oninput = e => { LE.ly.offset = Number(e.target.value); LE.d.lyrics = LE.ly; leRender(); };
+$('#lyOffM').onclick = () => { LE.ly.offset = clamp(+(LE.ly.offset - 0.1).toFixed(2), -3, 3); $('#lyOff').value = LE.ly.offset; leRender(); };
+$('#lyOffP').onclick = () => { LE.ly.offset = clamp(+(LE.ly.offset + 0.1).toFixed(2), -3, 3); $('#lyOff').value = LE.ly.offset; leRender(); };
+$('#lyPlay').onclick = () => LE.d.toggle();
+$('#lyTapLines').onclick = () => {
+  if (!LE.ly.lines.length) return toast('Primero pasa el texto a la lista.');
+  const i = LE.sel || 0, l = LE.ly.lines[i]; LE.tap = { mode: 'lines', i };
+  LE.d.seek(i ? Math.max(0, l.t - (LE.ly.offset || 0) - 3) : LE.d.inPt); LE.d.play(); leTapInfo(); $('#lyTapLines').blur();
+};
+$('#lyTapWords').onclick = () => { const b = $(`#lyRows .lyrow[data-i="${LE.sel}"] [data-a="w"]`); if (b) b.click(); else toast('Elige una línea.'); };
+$('#lyTapStop').onclick = () => { LE.tap = null; LE.d.pause(); leTapInfo(); };
+$('#lyAI').onclick = () => {
+  const tx = $('#lyText').value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!tx.length) return toast('Escribe o pega la letra correcta a la izquierda; la IA pondrá los tiempos.');
+  if (!host) return needApp();
+  toast('Sincronizando tu letra con la voz… (puede tardar unos minutos; verás el avance en el plato)', 6000);
+  aiLyrics(LE.d, { text: tx, done: ly => { if ($('#dlgLyrics').open) { LE.ly = cloneLy(ly); LE.ly.offset = 0; $('#lyOff').value = 0; leFinish(); leRender(); } } });
+};
+$('#lyStyleB').onclick = () => openKaraStyle();
+$('#lyCancel').onclick = () => { LE.d.lyrics = LE.orig; LE.tap = null; $('#dlgLyrics').close(); };
+$('#dlgLyrics').addEventListener('cancel', () => { LE.d.lyrics = LE.orig; LE.tap = null; });
+$('#lySave').onclick = () => {
+  leFinish(); LE.tap = null;
+  if (!LE.ly.lines.length) { LE.d.lyrics = null; localStorage.removeItem('zahu.lyr:' + LE.d.track.id); LE.d.updTitle(); }
+  else saveLyrics(LE.d, LE.ly);
+  $('#dlgLyrics').close(); toast('Letra guardada.');
+};
+$('#dlgLyrics').addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'range';
+  if (typing) return;
+  if (e.code === 'Space') { e.preventDefault(); if (LE.tap) leTap(false); else LE.d.toggle(); }
+  else if (e.code === 'Enter' && LE.tap && LE.tap.mode === 'words') { e.preventDefault(); leTap(true); }
+});
+
+/* ---- diálogo de estilo del karaoke ---- */
+const KARA_DEMO = finishLyrics([
+  { t: 0, text: 'Así se ve tu karaoke en ZAHU', words: null },
+  { t: 3.2, text: 'cambia colores, fuente y tamaño', words: null },
+  { t: 6.4, text: 'y se guarda para la próxima vez', words: null }]);
+function karaFmt(k, v) { return k === 'size' ? v + ' %' : k === 'y' ? v + ' %' : k === 'box' ? v + ' %' : k === 'lat' ? v + ' ms' : k === 'spacing' ? v + ' px' : String(v); }
+function karaSync() {
+  const K = kara();
+  $$('#dlgKara [data-k]').forEach(el => { const v = K[el.dataset.k]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+  $$('#dlgKara [data-v]').forEach(el => el.textContent = karaFmt(el.dataset.v, K[el.dataset.v]));
+  $('#dlgKara .kfile').style.display = K.font === '__custom' ? '' : 'none';
+  $('#dlgKara [data-k="y"]').closest('label').style.display = K.pos === 'custom' ? '' : 'none';
+}
+function openKaraStyle() {
+  $('#kPreset').innerHTML = '<option value="">— Elegir un estilo —</option>' + Object.keys(KARA_PRESETS).map(n => `<option>${esc(n)}</option>`).join('');
+  karaSync(); $('#dlgKara').showModal();
+  const t0 = performance.now(), loop = () => {
+    if (!$('#dlgKara').open) return;
+    const cv = $('#karaPrev'), dp = devicePixelRatio || 1, W = Math.round(cv.clientWidth * dp), H = Math.round(cv.clientHeight * dp);
+    if (W && H) {
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const g = cv.getContext('2d'), bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1b2a4a'); bg.addColorStop(1, '#3a1830'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 12; i++) g.fillRect((i * 97 + (performance.now() / 40)) % W, 0, 2, H);
+      drawLyrics(g, W, H, { lyrics: KARA_DEMO, t: ((performance.now() - t0) / 1000) % 10.5, video: true, fs: Math.min(H * 0.15, W * 0.035) });
+    }
+    requestAnimationFrame(loop);
+  }; loop();
+}
+$('#dlgKara').addEventListener('input', e => {
+  const el = e.target.closest('[data-k]'); if (!el) return; const K = kara();
+  K[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.dataset.n ? Number(el.value) : el.value;
+  if (el.dataset.k === 'pos' && el.value === 'custom' && !K.y) K.y = 52;
+  saveSettings(); karaSync();
+});
+$('#kPreset').onchange = e => { const p = KARA_PRESETS[e.target.value]; if (!p) return; const lat = kara().lat; settings.kara = Object.assign({}, KARA_DEF, p, { lat }); saveSettings(); karaSync(); };
+$('#kReset').onclick = () => { settings.kara = Object.assign({}, KARA_DEF); saveSettings(); karaSync(); };
+$('#kFontFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const buf = await f.arrayBuffer(); const ff = new FontFace('ZahuKara', buf); await ff.load(); document.fonts.add(ff); karaFontOK = true; await idb.set('karafont', buf); kara().font = '__custom'; saveSettings(); karaSync(); toast('Fuente cargada: ' + f.name); }
+  catch { toast('No se pudo usar ese archivo de fuente.'); }
+};
+$('#kClose').onclick = () => $('#dlgKara').close();
 
 /* =====================================================================
    SAMPLER
@@ -2456,7 +2690,7 @@ async function listDevices(ask_) {
 }
 function openSettings() {
   $('#setTrim').checked = settings.autoTrim; $('#setLoop').checked = settings.amLoop; $('#setRecVideo').checked = settings.recVideo; $('#setLrc').checked = settings.lrcBeside;
-  $('#setAiModel').value = settings.aiModel || 'htdemucs_ft'; $('#setAiClean').checked = settings.aiClean !== false;
+  $('#setLyrSep').checked = settings.lyrSep !== false; $('#setAiModel').value = settings.aiModel || 'htdemucs_ft'; $('#setAiClean').checked = settings.aiClean !== false;
   $('#setPy').value = settings.py; $('#setWModel').value = settings.wModel; $('#setWLang').value = settings.wLang;
   $('#setAmType').value = settings.amType; $('#setAmDur').value = settings.amDur; $('#setMatch').checked = settings.amMatch; $('#setTempoBack').checked = settings.tempoBack;
   $('#setRange').value = String(settings.defRange || 8); $('#setCurve').value = settings.xfCurve; $('#setDateSrc').value = settings.dateSrc;
@@ -2493,6 +2727,7 @@ $('#setTrim').onchange = e => { settings.autoTrim = e.target.checked; saveSettin
 $('#setLoop').onchange = e => { settings.amLoop = e.target.checked; saveSettings(); };
 $('#setRecVideo').onchange = e => { settings.recVideo = e.target.checked; saveSettings(); };
 $('#setLrc').onchange = e => { settings.lrcBeside = e.target.checked; saveSettings(); };
+$('#setLyrSep').onchange = e => { settings.lyrSep = e.target.checked; saveSettings(); };
 $('#setAiModel').onchange = e => { settings.aiModel = e.target.value; saveSettings(); };
 $('#setAiClean').onchange = e => { settings.aiClean = e.target.checked; saveSettings(); };
 $('#setPy').onchange = e => { settings.py = e.target.value.trim() || 'python'; saveSettings(); };
@@ -2761,7 +2996,7 @@ async function main() {
     if (cached) { Lib.folders.forEach(f => { if (cached[f]) { Lib.trees[f] = cached[f]; regTree(cached[f]); } }); renderTree(); refreshList(); }
     setTimeout(scanAll, cached ? 2500 : 0);
   }
-  initClassic();
+  initClassic(); loadKaraFont();
   if (host && host.appVersion) {
     host.appVersion().then(v => $('#appVer').textContent = v);
     $('#btnUpd').onclick = () => host.checkUpdates();
