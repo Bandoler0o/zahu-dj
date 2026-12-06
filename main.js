@@ -212,10 +212,14 @@ function setupIpc() {
       '--output_format', 'json', '--output_dir', out, '--verbose', 'False'];
     if (opts.lang) args.push('--language', opts.lang);
     e.sender.send('ai-progress', { job, pct: 0, msg: 'Cargando modelo de transcripción…' });
-    await runPy(opts.py, args, job, l => {
+    const onL = l => {
       const m = /(\d{1,3})%\|/.exec(l);
       if (m) e.sender.send('ai-progress', { job, pct: Number(m[1]), msg: 'Transcribiendo letra…' });
-    });
+    };
+    // opciones para canciones: sin arrastrar el texto anterior (evita repeticiones) y sin inventar en silencios
+    const extra = ['--condition_on_previous_text', 'False', '--hallucination_silence_threshold', '2'];
+    try { await runPy(opts.py, args.concat(extra), job, onL); }
+    catch (err) { if (/unrecognized arguments|invalid choice/i.test(err.message)) await runPy(opts.py, args, job, onL); else throw err; }
     const jf = path.join(out, path.parse(file).name + '.json');
     return JSON.parse(await fsp.readFile(jf, 'utf8'));
   });

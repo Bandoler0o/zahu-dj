@@ -3,6 +3,17 @@
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
 ## Novedades de la 1.4
+- **1.4.2 · Karaoke mejorado:**
+  - **Mejor sincronía:** descuenta el retraso con el que el sonido llega a los altavoces, y el relleno avanza según las sílabas de cada palabra.
+  - Al transcribir con IA, primero separa la voz, así la escucha sin la música; los tiempos y las palabras salen mucho más precisos.
+  - **🎯 Sincronizar mi letra con IA:** pegas la letra correcta y la IA pone cada palabra en su sitio.
+  - **Editor de letra y tiempos** (📝 → Editar letra y tiempos):
+    - cambia texto y tiempos de cada línea; ▶ escucha esa línea y ⏱ pone la hora actual;
+    - −/+ mueve una línea 0,1 s y el Desfase mueve toda la letra;
+    - marca con Espacio el inicio de cada línea o cada palabra;
+    - vista previa en directo.
+  - **🎨 Estilo del karaoke:** fuente (también un archivo de fuente propio), tamaño, grosor, mayúsculas, cursiva, espaciado, colores de lo cantado y por cantar, contorno, brillo, fondo, posición, líneas a la vez, alineación, tipo de relleno, palabra que se agranda y cuenta atrás. Incluye estilos rápidos y un ajuste de retraso para altavoces Bluetooth.
+  - **🎤 Quitar la voz:** con ✂ IA ahora quita también los coros y la reverberación de la voz. Sin IA la baja todo lo posible, pero no puede quitarla del todo.
 - **1.4.1 · Actualizaciones automáticas:** al abrir, ZAHU DJ comprueba si hay una versión nueva en GitHub y pregunta si quieres instalarla. No hace falta volver a la página de descargas.
   - En **Windows (instalador)** la descarga y abre el instalador; se instala encima de la anterior.
   - En **Mac** descarga el .dmg y lo abre: arrastra ZAHU DJ a Aplicaciones y elige «Reemplazar».
