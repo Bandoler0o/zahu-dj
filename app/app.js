@@ -555,7 +555,7 @@ class Deck {
       let c = await idb.get(anKey(t));
       if (tok !== this.loadToken) return;
       if (!c) {
-        if (t.size > 400e6) { this.status('Archivo muy grande: sin forma de onda.'); return; }
+        if (t.size > (t.kind === 'video' ? 160e6 : 250e6)) { this.status('Archivo muy grande: sin forma de onda (se reproduce igual).'); setTimeout(() => this.status(''), 3000); return; }
         this.status('Analizando BPM, tono y forma de onda… (solo la primera vez)');
         c = await analyzeTrackData(t);
       } else applyMetaFrom(t, c);
@@ -762,9 +762,10 @@ const otherDeck = d => decks[d.side ^ 1];
 
 /* ---------------- análisis completo de un archivo (con caché en disco) ---------------- */
 async function analyzeTrackData(t) {
-  const buf = await (await fetch(trackURL(t))).arrayBuffer();
+  if (t.size > (t.kind === 'video' ? 160e6 : 250e6)) throw new Error('grande');
+  let buf = await (await fetch(trackURL(t))).arrayBuffer();
   const tags = parseTags(buf, extOf(t.name)), cover = tags.cover || await folderCover(t); delete tags.cover;
-  let ab; try { ab = await new OfflineAudioContext(2, 1, ctx.sampleRate).decodeAudioData(buf); } catch { ab = await ctx.decodeAudioData(buf); }
+  let ab; try { ab = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(buf); } catch { ab = await ctx.decodeAudioData(buf); }
   const a = await analyzeAsync(ab);
   const c = { a, tags, cover: cover || null, dur: ab.duration };
   idb.set(anKey(t), c); applyMetaFrom(t, c);
@@ -1292,7 +1293,7 @@ function bindDeck(d) {
   ui.plat.addEventListener('pointerup', () => { la = null; tdrag = false; });
   function platAngle(e) { const b = ui.plat.getBoundingClientRect(), L = d._pc, sx = b.width / ui.plat.width; const cx = L && L.cx ? b.left + L.cx * sx : b.left + b.width * 0.46, cy = L && L.cy ? b.top + L.cy * sx : b.top + b.height * 0.52; return Math.atan2(e.clientY - cy, e.clientX - cx); }
   d.sizePlat = () => {
-    const box = $('.plat', r).getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
+    const box = $('.plat', r).getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     if (settings.platStyle === 'plx') { const w = Math.max(80, Math.floor(box.width)), h = Math.max(60, Math.floor(box.height)); ui.plat.style.width = w + 'px'; ui.plat.style.height = h + 'px'; ui.plat.width = Math.round(w * dpr); ui.plat.height = Math.round(h * dpr); }
     else { const s = Math.max(60, Math.floor(Math.min(box.width, box.height))); ui.plat.style.width = ui.plat.style.height = s + 'px'; ui.plat.width = ui.plat.height = Math.round(s * dpr); }
     d._platKey = null;
@@ -2011,7 +2012,7 @@ function drawEng(g, W, H) {
     // onda ampliada que se desplaza
     if (d.waveImg && d.duration) {
       const img = d.waveImg, D = d.duration, span = 12, t0 = d.time - span / 2, a = Math.max(0, t0), b = Math.min(D, t0 + span);
-      if (!drawPeaks(g, d, 0, wy + 2, W, wh - 4, t0, span) && b > a) g.drawImage(img, a / D * img.width, 0, (b - a) / D * img.width, img.height, (a - t0) / span * W, wy + 2, (b - a) / span * W, wh - 4);
+      if (b > a) g.drawImage(img, a / D * img.width, 0, (b - a) / D * img.width, img.height, (a - t0) / span * W, wy + 2, (b - a) / span * W, wh - 4);
       const xs = t => (t - t0) / span * W;
       g.fillStyle = 'rgba(5,7,10,.65)'; if (d.inPt > t0) g.fillRect(0, wy, xs(d.inPt), wh); if (d.end < t0 + span) g.fillRect(xs(d.end), wy, W - xs(d.end), wh);
       if (d.analysis && d.analysis.bpm) { const bl = 60 / d.analysis.bpm; g.fillStyle = 'rgba(255,255,255,.12)'; for (let t = d.inPt + Math.ceil((t0 - d.inPt) / bl) * bl; t < t0 + span; t += bl) g.fillRect(xs(t), wy + wh - 6, 1, 6); }
@@ -3599,7 +3600,7 @@ function drawScrollWave(g, d, x0, y, W, h, span) {
   g.fillStyle = 'rgba(80,150,255,.18)'; g.fillRect(x0, y + h / 2, W, 1);
   if (d.waveImg && d.duration) {
     const img = d.waveImg, D = d.duration, t0 = d.time - span / 2, a = Math.max(0, t0), b = Math.min(D, t0 + span);
-    if (!drawPeaks(g, d, x0, y + 2, W, h - 4, t0, span) && b > a) g.drawImage(img, a / D * img.width, 0, (b - a) / D * img.width, img.height, x0 + (a - t0) / span * W, y + 2, (b - a) / span * W, h - 4);
+    if (b > a) g.drawImage(img, a / D * img.width, 0, (b - a) / D * img.width, img.height, x0 + (a - t0) / span * W, y + 2, (b - a) / span * W, h - 4);
     const xs = t => x0 + (t - t0) / span * W;
     g.fillStyle = 'rgba(2,8,20,.7)'; if (d.inPt > t0) g.fillRect(x0, y, xs(d.inPt) - x0, h); if (d.end < t0 + span) g.fillRect(xs(d.end), y, x0 + W - xs(d.end), h);
     if (d.analysis && d.analysis.bpm) {
@@ -3979,8 +3980,9 @@ function stemFrame() {
 }
 function applyStemViz() {
   document.body.classList.toggle('stemviz', !!settings.stemViz);
-  decks.forEach(d => { if (d.sep) d.sep.parameters.get('viz').setValueAtTime(settings.stemViz ? 1 : 0, ctx.currentTime); });
+  decks.forEach(d => { if (!d.sep) return; const box = d.ui && d.ui.root && d.ui.root.querySelector('.stembox'), on = !!settings.stemViz && d.playing && !!(box && box.classList.contains('open')) ? 1 : 0; if (d._vizOn !== on) { d._vizOn = on; d.sep.parameters.get('viz').setValueAtTime(on, ctx.currentTime); } });
 }
+setInterval(() => { try { applyStemViz(); } catch { } }, 700);
 function initAud15() {
   const lv = $('#setLevOff'), lvv = () => $('#levOffV').textContent = (settings.levelOff > 0 ? '+' : '') + (settings.levelOff || 0) + ' dB';
   lv.value = settings.levelOff || 0; lvv();
@@ -4176,12 +4178,13 @@ function plCover(t) {
 }
 
 // ---- análisis automático en segundo plano (no toca lo que suena)
-const AUTO = { busy: false, skip: new Set() };
+const AUTO = { busy: false, skip: new Set(), n: 0 };
 function autoAnTick() {
   if (settings.autoAn === false || AUTO.busy || batch || AM.trans) return;
   if (CPU && CPU.sys > 75) return;
   if (decks.some(d => d.scrubbing || d._loading)) return;
-  const need = t => available(t) && !AUTO.skip.has(t.id) && t.size < 400e6 && !(meta[t.id] && meta[t.id].bpm != null && meta[t.id].loud != null);
+  const playing = decks.some(d => d.playing); if (playing && (AM.trans || ++AUTO.n % 4)) return;
+  const need = t => available(t) && !AUTO.skip.has(t.id) && t.size < (playing ? 40e6 : t.kind === 'video' ? 160e6 : 250e6) && !(meta[t.id] && meta[t.id].bpm != null && meta[t.id].loud != null);
   let t = Lib.list.find(need); if (!t) for (const x of Tracks.values()) if (need(x)) { t = x; break; }
   if (!t) return;
   AUTO.busy = true; AUTO.skip.add(t.id);
