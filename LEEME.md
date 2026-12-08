@@ -2,6 +2,15 @@
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
+## Novedades de la 1.6.1 (menos memoria y sin cortes)
+- Las canciones ya se reproducían por partes, según suenan, sin cargarse enteras. Lo que gastaba memoria era el **análisis**, que decodificaba el archivo entero. Ahora:
+  - analiza a 22 kHz, con la mitad de memoria;
+  - los vídeos de más de 160 MB no se analizan.
+- Mientras suena música, el análisis automático va mucho más despacio y solo con archivos pequeños. Se para durante las mezclas.
+- Los medidores de pistas solo calculan si el panel está abierto y el plato suena. Antes cargaban el audio aunque no se vieran.
+- Los platos se dibujan como máximo a 2×, para usar menos memoria gráfica.
+- La onda general vuelve a usar la imagen ya calculada. Así no se genera basura en cada fotograma.
+
 ## Novedades de la 1.6
 
 **Platos**
