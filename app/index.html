@@ -40,7 +40,7 @@
     <div class="sbar">
       <span class="stitle" id="nowTitle">ZAHU DJ</span>
       <select id="keySel" title="Tono: libre, igual al otro plato o todas las canciones en el mismo tono"></select>
-      <select id="fitSel" title="Cómo se ajusta el vídeo a la pantalla"><option value="cover">⛶ Rellenar pantalla</option><option value="contain">▭ Vídeo completo</option></select>
+      <select id="fitSel" title="Cómo se ajusta el vídeo a la pantalla"><option value="auto">⛶ Ajuste automático</option><option value="cover">⛶ Rellenar pantalla</option><option value="contain">▭ Vídeo completo</option></select>
       <label class="chk" title="Mostrar letras tipo karaoke"><input type="checkbox" id="lyrOn"> <span class="lbl">Karaoke</span>🎤</label>
       <button id="btnMsg" title="Escribir un texto y mostrarlo en pantalla">💬<span class="lbl"> Texto</span></button>
       <button id="btnMixFold" title="Mostrar u ocultar el mezclador para ver el vídeo más grande">🎚</button>
@@ -58,7 +58,7 @@
       </div>
       <div class="djc dj-ch" id="djA"><div class="djh">CANAL 1 · A</div><div class="dslot" data-slot="#stripA"></div><div class="bpmc" id="bpmA">---.-</div><div class="djs">BPM</div><button class="pfl" id="pflA" title="Escuchar el canal 1 por los auriculares">CUE</button><div class="dslot dfad" data-slot="#chfA"></div></div>
       <div class="djc dj-ch" id="djB"><div class="djh">CANAL 2 · B</div><div class="dslot" data-slot="#stripB"></div><div class="bpmc" id="bpmB">---.-</div><div class="djs">BPM</div><button class="pfl" id="pflB" title="Escuchar el canal 2 por los auriculares">CUE</button><div class="dslot dfad" data-slot="#chfB"></div></div>
-      <div class="djc dj-mst"><div class="djh">MASTER</div><div class="mvrow"><canvas id="mVU" title="Nivel master L/R"></canvas><div class="dslot" data-slot="#kMaster"></div></div>
+      <div class="djc dj-mst"><div class="djh">MASTER</div><div class="dslot" data-slot="#btnPlug"></div><div class="mvrow"><canvas id="mVU" title="Nivel master L/R"></canvas><div class="dslot" data-slot="#kMaster"></div></div>
         <div class="g3"><div class="dslot" data-slot="#kMHi"></div><div class="dslot" data-slot="#kMMid"></div><div class="dslot" data-slot="#kMLo"></div></div>
         <div class="fxu"><div class="djh">EFECTOS</div>
           <select id="fxType" title="Tipo de efecto"><option value="echo">Eco</option><option value="dub">Eco dub</option><option value="reverb">Reverb</option><option value="flanger">Flanger</option></select>
@@ -67,16 +67,16 @@
       </div>
     </div>
     <div id="mixer">
-      <div class="strip" id="stripA"><div class="shead">A</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div></div></div>
-      <div class="chf" id="chfA"><span class="fl">A</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal A"><canvas class="vu" width="16" height="160"></canvas></div><span class="vv">85</span></div>
+      <div class="strip" id="stripA"><div class="shead">A</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div><div data-k="nz"></div></div></div>
+      <div class="chf" id="chfA"><span class="fl">A</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal A"><canvas class="vu" width="32" height="160" title="Nivel del canal en dB (pico)"></canvas></div><span class="vv">85</span><span class="vdb">-∞ dB</span></div>
       <div class="mmaster">
         <button id="btnVuFold" title="Mostrar u ocultar los vúmetros de aguja">▾ VÚMETROS</button>
         <canvas id="needleVU" title="Vúmetros de aguja: nivel izquierdo, derecho y compresión del master"></canvas>
         <div class="mrow"><div id="kGlobal"></div><div id="kComp"></div><div id="kLimit"></div><div id="kMaster"></div></div>
         <div class="mrow"><div id="kMLo"></div><div id="kMMid"></div><div id="kMHi"></div><div id="kMic"></div></div>
       </div>
-      <div class="chf" id="chfB"><span class="fl">B</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal B"><canvas class="vu" width="16" height="160"></canvas></div><span class="vv">85</span></div>
-      <div class="strip" id="stripB"><div class="shead">B</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div></div></div>
+      <div class="chf" id="chfB"><span class="fl">B</span><div class="volwrap"><input type="range" class="vfader vf" min="0" max="1" step="0.001" value="0.85" title="Volumen del canal B"><canvas class="vu" width="32" height="160" title="Nivel del canal en dB (pico)"></canvas></div><span class="vv">85</span><span class="vdb">-∞ dB</span></div>
+      <div class="strip" id="stripB"><div class="shead">B</div><div class="sk"><div data-k="gain"></div><div data-k="hi"></div><div data-k="mid"></div><div data-k="lo"></div><div data-k="nz"></div></div></div>
     </div>
     <div id="mSum" title="Resumen del master">
       <div class="msInfo"><b id="msTitle">—</b><small id="msArt"></small></div>
@@ -88,7 +88,7 @@
       <div class="xline"><button id="xfA" title="Todo al plato A">A</button><div class="xfwrap"><input type="range" id="xf" min="0" max="1" step="0.001" value="0" title="Crossfader · doble clic = centro"></div><button id="xfB" title="Todo al plato B">B</button>
         <button id="xfMid" title="Crossfader al centro">‖</button><select id="xfCurve" title="Curva del crossfader"><option value="smooth">Curva suave</option><option value="sharp">Curva corte</option></select></div>
       <div class="xline"><span id="amState">AUTOMIX OFF</span>
-        <select id="sndSel" title="Perfil de sonido: Natural = limpio y sin compresión (solo iguala el volumen entre canciones); Volumen estable = además compresión suave; Club = estable + masterización"><option value="natural">🎧 Sonido natural</option><option value="estable">🎧 Volumen estable</option><option value="club">🎧 Club</option></select>
+        <select id="sndSel" title="Perfil de sonido: Natural = limpio y sin compresión (solo iguala el volumen entre canciones); Volumen estable = además compresión suave; Club = estable + masterización"><option value="natural">🎧 Sonido natural</option><option value="calido">🎧 Cálido y dulce</option><option value="estable">🎧 Volumen estable</option><option value="club">🎧 Club</option></select>
         <select id="mastSel" title="Masterización: compresión multibanda, cola, ecualización, excitador y amplitud estéreo"><option value="off">🎚 Master: sin procesar</option><option value="natural">🎚 Master: natural</option><option value="club">🎚 Master: club</option><option value="radio">🎚 Master: radio</option></select>
         <button id="btnLevel" title="Iguala el volumen entre canciones y lo mantiene estable (normalización + compresor + limitador + control automático)">🔊 VOL. IGUAL</button><span id="agcVal"></span>
         <button id="btnPlug" title="Plugins de sonido del master">🎛 Plugins</button>
@@ -183,6 +183,13 @@
       <label>Entrada (micrófono)<select id="inSel"></select></label>
       <label>Auriculares (escucha previa)<select id="cueSel"></select></label>
       <button id="btnDevices">Detectar dispositivos</button></fieldset>
+    <fieldset><legend>Controles visibles en la mesa</legend>
+      <p class="dim">Desmarca los que no uses para dejar más sitio a la música, los vídeos y las pistas. Los desmarcados aparecen aquí debajo y siguen funcionando.</p>
+      <div class="ctlchk"><label class="chk"><input type="checkbox" data-ctl="mastSel"> Masterización</label><label class="chk"><input type="checkbox" data-ctl="btnLevel"> Igualar volumen</label><label class="chk"><input type="checkbox" data-ctl="amState"> AutoMix</label><label class="chk"><input type="checkbox" data-ctl="sndSel"> Sonido</label><label class="chk"><input type="checkbox" data-ctl="xfCurve"> Curva</label></div>
+      <div id="hiddenCtl" class="hiddenctl"></div>
+      <label>Tamaño de la letra de la interfaz <b id="uiScaleV">100 %</b><input type="range" id="setUiScale" min="80" max="140" step="5"></label>
+      <label>Tipo de letra de la interfaz<select id="setUiFont"><option value="">Sistema</option><option>Segoe UI</option><option>Helvetica Neue</option><option>Arial</option><option>Verdana</option><option>Trebuchet MS</option><option>Georgia</option></select></label>
+      <button id="btnTheme2">🎨 Personalizar colores, botones, faders y platos…</button></fieldset>
     <fieldset><legend>Volumen y separación</legend>
       <label>Nivel al que VOL. IGUAL deja todas las canciones <b id="levOffV">0 dB</b><input type="range" id="setLevOff" min="-12" max="12" step="0.5"></label>
       <p class="dim">0 = nivel normal. Súbelo si todo suena bajo; bájalo si quieres más margen. Doble clic = 0.</p>
@@ -211,7 +218,9 @@
     <fieldset><legend>Versión</legend><p>ZAHU DJ <b id="appVer">—</b></p><button id="btnUpd">⟳ Buscar actualizaciones</button><p class="dim">Al abrir, ZAHU DJ comprueba si hay una versión nueva y te pregunta si quieres instalarla.</p></fieldset>
     <fieldset><legend>Estilo de los platos</legend>
       <label>Interfaz<select id="setSkin"><option value="modern">Moderna (controladora)</option><option value="classic">Clásica (giradiscos y mesa de mezclas)</option></select></label>
-      <label>Tipo de plato (los dos iguales)<select id="setPlat"><option value="tp">Giradiscos negro ZAHU TP (luces estroboscópicas)</option><option value="tt">Giradiscos plateado con brazo</option><option value="jog">Jog de controladora</option></select></label>
+      <label>Tipo de plato (los dos iguales)<select id="setPlat"><option value="plx">Giradiscos profesional ZAHU DD-1 (brazo y botones operativos)</option><option value="tp">Giradiscos negro ZAHU TP (luces estroboscópicas)</option><option value="tt">Giradiscos plateado con brazo</option><option value="jog">Jog de controladora</option></select></label>
+      <label>Color del vinilo<select id="setVinyl"><option value="black">Negro</option><option value="gold">Oro</option><option value="silver">Plata</option><option value="steel">Acero</option><option value="red">Rojo</option><option value="blue">Azul</option><option value="green">Verde</option><option value="purple">Morado</option><option value="white">Blanco</option><option value="custom">El color de cada plato (abajo)</option></select></label>
+      <label class="chk"><input type="checkbox" id="setZahuGlow"> Iluminar el logo ZAHU de los platos</label><label>Color de la luz del logo<input type="color" id="setZahuCol"></label>
       <label>Fondo de los platos<select id="setDeckBg"><option value="">Original oscuro</option><option value="alu">Aluminio cepillado</option><option value="steel">Acero oscuro</option><option value="titan">Titanio</option><option value="carbon">Fibra de carbono</option><option value="gold">Oro cepillado</option><option value="copper">Cobre</option><option value="blue">Azul anodizado</option><option value="red">Rojo anodizado</option><option value="color">Color liso…</option></select></label>
       <label class="dbgc">Color del fondo<input type="color" id="setDeckCol"></label></fieldset>
     <fieldset><legend>Discos</legend>
@@ -237,8 +246,8 @@
       <button id="btnLetras">📂 Abrir la carpeta Letras</button>
       <button id="btnKaraStyle2">🎨 Estilo del karaoke…</button></fieldset>
   </div></section>
-  <section class="spane" data-st="video"><div id="msgHost"></div></section>
-  <section class="spane" data-st="plugins"><p class="dim">Efectos del master, en orden. Se guardan solos.</p><div id="rackHost"></div></section>
+  <section class="spane" data-st="video"><label>Pantalla en modo Música<select id="setMusicScr"><option value="viz">Ondas visuales del sonido (recomendado)</option><option value="info">Información de los platos y lista</option></select></label><p class="dim">En Vídeo se ven los vídeos como siempre. En Karaoke (voz quitada y letra activa) la pantalla muestra solo la letra.</p><p>El texto y el logo del vídeo tienen su propia ventana, que se abre y se cierra con el botón 💬 Texto de la barra del vídeo.</p><button id="btnMsg2" class="primary">💬 Abrir el editor de texto y logo</button></section>
+  <section class="spane" data-st="plugins"><p>Los plugins tienen su propia ventana, que se abre con el botón 🎛 Plugins de la mesa.</p><button id="btnPlug2" class="primary">🎛 Abrir los plugins</button></section>
   <section class="spane" data-st="sistema"><div class="grid2">
     <fieldset><legend>Actualizaciones</legend>
       <label>Cuando haya una versión nueva<select id="setUpdMode"><option value="ask">Preguntarme</option><option value="auto">Descargarla sola e instalarla al cerrar ZAHU DJ</option></select></label>
@@ -249,6 +258,10 @@
       <label class="chk"><input type="checkbox" id="setAwake"> No dejar que el ordenador entre en reposo mientras suena</label>
       <label>Sonido<select id="setLatency"><option value="playback">Máxima estabilidad (recomendado)</option><option value="balanced">Equilibrado</option><option value="interactive">Mínimo retardo (scratch)</option></select></label>
       <p class="dim">«Máxima estabilidad» usa un búfer de audio más grande: evita cortes aunque el ordenador vaya cargado. Se aplica al reiniciar la app.</p></fieldset>
+    <fieldset><legend>Al abrir y al cerrar</legend>
+      <label class="chk"><input type="checkbox" id="setAskOpen"> Al abrir, preguntar qué sesión abrir</label>
+      <label class="chk"><input type="checkbox" id="setAskClose"> Al cerrar, preguntar si guardar la sesión</label>
+      <label class="chk"><input type="checkbox" id="setAutoAn"> Analizar solas, en segundo plano, las canciones sin analizar</label></fieldset>
     <fieldset><legend>Sesiones y diseño</legend>
       <p class="dim">Las sesiones también se guardan como archivos en Documentos/ZAHU DJ/Sesiones y se abren desde 💾 Sesión.</p>
       <button id="btnSesDir">📂 Abrir la carpeta Sesiones</button>
@@ -257,7 +270,7 @@
   </div></section>
   <section class="spane" data-st="ia"><fieldset><legend>Inteligencia artificial (opcional)</legend>
       <label>Comando de Python<input id="setPy"></label>
-      <label>Separación de voz (Demucs)<select id="setAiModel"><option value="htdemucs_ft">Alta calidad: htdemucs_ft (recomendado, más lento)</option><option value="htdemucs">Rápida: htdemucs</option></select></label>
+      <label>Separación de voz (Demucs)<select id="setAiModel"><option value="htdemucs_6s">7 pistas: voz, coros, batería, guitarra, bajo, piano y otros (htdemucs_6s, recomendado)</option><option value="htdemucs_ft">Voz más limpia, 5 pistas sin guitarra ni piano (htdemucs_ft, más lento)</option><option value="htdemucs">Rápida: htdemucs</option></select></label>
       <label class="chk"><input type="checkbox" id="setAiClean"> Limpiar restos de voz en los instrumentos y ruidos de la IA después de separar</label>
       <label class="chk"><input type="checkbox" id="setLyrSep"> Separar la voz antes de transcribir letras (mucho más preciso, tarda más)</label>
       <label>Modelo de letras (Whisper)<select id="setWModel"><option value="tiny">tiny (muy rápido)</option><option value="base">base</option><option value="small">small (recomendado)</option><option value="medium">medium (más preciso)</option></select></label>
@@ -356,6 +369,31 @@
   <div id="sqCount" class="dim">—</div>
   <div class="dlgfoot"><button id="sqSel" class="primary">Seleccionar</button><button id="sqAdd">＋ Añadir a la lista actual</button><button id="sqNew">Crear lista nueva con ellas</button><button id="sqAna">⚡ Analizarlas</button><button id="sqReset">Limpiar</button><span class="sp"></span><button id="sqClose">Cerrar</button></div>
 </dialog>
+<dialog id="dlgStart">
+  <h2>🎛 ZAHU DJ — ¿Cómo quieres empezar?</h2>
+  <div class="startgrid"><button id="stCont" class="primary">▶ Continuar donde lo dejé</button><button id="stNew">✱ Sesión nueva (platos vacíos)</button></div>
+  <div class="mh">Sesiones guardadas</div><div id="stList" class="stlist"></div>
+  <div class="dlgfoot"><label class="chk"><input type="checkbox" id="stNoAsk"> No volver a preguntar</label><span class="sp"></span></div>
+</dialog>
+<dialog id="dlgClose">
+  <h2>💾 ¿Guardar la sesión antes de salir?</h2>
+  <p>Se guardan los platos, la mesa, las listas, los ajustes y el diseño tal como están ahora.</p>
+  <label>Nombre de la sesión<input id="clName"></label>
+  <div class="dlgfoot"><button id="clSave" class="primary">Guardar y salir</button><button id="clNo">Salir sin guardar</button><span class="sp"></span><button id="clCancel">Cancelar</button></div>
+</dialog>
+<dialog id="dlgTheme">
+  <h2>🎨 Personalizar la interfaz <small class="dim">— arrastra aquí para mover</small></h2>
+  <div class="thgrid">
+    <label>Estilo rápido<select id="thPreset"><option value="">— Elegir —</option><option>Original</option><option>Grafito</option><option>Azul noche</option><option>Vino</option><option>Bosque</option><option>Club neón</option><option>Arena</option></select></label>
+    <label>Fondo<input type="color" data-th="bg"></label><label>Paneles<input type="color" data-th="panel"></label><label>Bordes<input type="color" data-th="border"></label>
+    <label>Texto<input type="color" data-th="text"></label><label>Acento (botones activos)<input type="color" data-th="accent"></label><label>Botones<input type="color" data-th="button"></label>
+    <label>Faders<input type="color" data-th="fader"></label><label>Perillas<input type="color" data-th="knob"></label><label>Plato A (luces)<input type="color" data-th="A"></label><label>Plato B (luces)<input type="color" data-th="B"></label>
+    <label>Tamaño de la interfaz <b id="thScaleV">100 %</b><input type="range" id="thScale" min="80" max="140" step="5"></label>
+    <label>Letra de la interfaz<select id="thFont"><option value="">Sistema</option><option>Segoe UI</option><option>Helvetica Neue</option><option>Arial</option><option>Verdana</option><option>Trebuchet MS</option><option>Georgia</option></select></label>
+    <label>Tipo de plato<select id="thPlat"><option value="plx">Profesional DD-1</option><option value="tp">Negro ZAHU TP</option><option value="tt">Plateado</option><option value="jog">Jog</option></select></label>
+  </div>
+  <div class="dlgfoot"><button id="thReset">Valores originales</button><span class="sp"></span><button id="thClose" class="primary">Listo</button></div>
+</dialog>
 <dialog id="dlgAsk">
   <h2 id="askTitle">Nombre</h2>
   <input id="askInput">
@@ -375,13 +413,20 @@
 </dialog>
 
 <dialog id="dlgMsg">
-  <h2>Texto en pantalla</h2>
+  <h2>💬 Texto y logo en el vídeo <small class="dim">— arrastra aquí para mover</small></h2>
   <textarea id="msgText" rows="3" placeholder="Escribe aquí: «¡Feliz cumpleaños, María!», «Última canción»…"></textarea>
   <div class="msggrid">
     <label>Mostrar en<select id="msgTarget"><option value="both">Las dos pantallas</option><option value="main">Solo esta pantalla</option><option value="out">Solo la pantalla externa</option></select></label>
     <label>Posición<select id="msgPos"><option value="top">Arriba</option><option value="middle">Centro</option><option value="bottom">Abajo</option></select></label>
     <label>Tamaño<input type="range" id="msgSize" min="3" max="18" step="0.5"></label>
     <label>Color<input type="color" id="msgColor"></label>
+    <label>Fuente<select id="msgFont"><option value="Helvetica Neue">Helvetica</option><option value="Arial Black">Arial Black</option><option value="Impact">Impact</option><option value="Georgia">Georgia</option><option value="Trebuchet MS">Trebuchet</option><option value="Verdana">Verdana</option><option value="Courier New">Courier</option><option value="Comic Sans MS">Comic Sans</option></select></label>
+    <label>Grosor<select id="msgWeight"><option value="400">Normal</option><option value="700">Negrita</option><option value="900">Máximo</option></select></label>
+    <label>Alineación<select id="msgAlign"><option value="center">Centrado</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></label>
+    <label>Contorno<input type="color" id="msgOutline"></label>
+    <label>Color de la franja<input type="color" id="msgBoxCol"></label>
+    <label>Opacidad de la franja<input type="range" id="msgBoxOp" min="0" max="100"></label>
+    <label class="chk"><input type="checkbox" id="msgItalic"> Cursiva</label>
     <label class="chk"><input type="checkbox" id="msgScroll"> Desplazar (marquesina)</label>
     <label class="chk"><input type="checkbox" id="msgBox"> Franja oscura detrás</label>
   </div>

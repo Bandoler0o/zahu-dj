@@ -1,4 +1,3 @@
-
 class ZahuPitch extends AudioWorkletProcessor {
   static get parameterDescriptors(){ return [{name:'ratio', defaultValue:1, minValue:0.25, maxValue:4, automationRate:'k-rate'}]; }
   constructor(){ super(); this.N=Math.round(sampleRate*0.07); this.size=4096; while(this.size<this.N*2+8) this.size*=2;
@@ -118,3 +117,30 @@ class ZahuSep extends AudioWorkletProcessor {
   }
 }
 registerProcessor('zahu-sep', ZahuSep);
+// limitador transparente con anticipación (2 ms): baja el volumen justo antes del pico, sin distorsión
+class ZahuLimit extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return [{ name: 'ceil', defaultValue: 0.9, minValue: 0.1, maxValue: 1 }, { name: 'on', defaultValue: 1, minValue: 0, maxValue: 1 }]; }
+  constructor() {
+    super(); this.L = Math.max(32, Math.round(sampleRate * 0.002)); this.buf = [new Float32Array(this.L), new Float32Array(this.L)]; this.w = 0;
+    this.req = new Float32Array(this.L).fill(1); this.env = 1; this.rel = 1 - Math.exp(-1 / (sampleRate * 0.12)); this.att = 1 - Math.exp(-1 / (this.L * 0.18)); this.gr = 0; this.n = 0;
+  }
+  process(ins, outs, P) {
+    const i = ins[0], o = outs[0]; if (!o || !o.length) return true;
+    const N = o[0].length, ceil = P.ceil[0], on = P.on[0] > 0.5, L = this.L, c0 = i && i[0] ? i[0] : null, c1 = i && i[1] ? i[1] : c0;
+    let minG = 1;
+    for (let k = 0; k < N; k++) {
+      const a = c0 ? c0[k] : 0, b = c1 ? c1[k] : 0, pk = Math.max(Math.abs(a), Math.abs(b));
+      const r = on && pk > ceil ? ceil / pk : 1;
+      const w = this.w; const ya = this.buf[0][w], yb = this.buf[1][w]; this.buf[0][w] = a; this.buf[1][w] = b; this.req[w] = r; this.w = (w + 1) % L;
+      let m = 1; for (let j = 0; j < L; j += 4) { const q = this.req[j]; if (q < m) m = q; }
+      if (r < m) m = r;
+      this.env += (m - this.env) * (m < this.env ? this.att : this.rel);
+      let g = this.env; let oa = ya * g, ob = yb * g;
+      if (Math.abs(oa) > ceil) oa = oa > 0 ? ceil : -ceil; if (Math.abs(ob) > ceil) ob = ob > 0 ? ceil : -ceil;
+      o[0][k] = oa; if (o[1]) o[1][k] = ob; if (g < minG) minG = g;
+    }
+    this.gr = Math.min(this.gr * 0.9, 20 * Math.log10(minG)); if (++this.n % 8 === 0) this.port.postMessage(this.gr);
+    return true;
+  }
+}
+registerProcessor('zahu-limit', ZahuLimit);

@@ -737,3 +737,64 @@ button.danger{border-color:#7a2630;color:#ff8090}
 body.stemviz .stems label .sm{display:block}
 #btnMicNs.on{background:linear-gradient(#7fe3ff,#2aa8d6);color:#03141c}
 #djm #btnMicNs{width:100%;font-size:9px;font-weight:800;padding:3px 2px}
+/* v1.6 · giradiscos DD-1: el pitch está dibujado en el propio plato */
+body.plat-plx .fcol.tempo{display:none!important}
+body.plat-plx .dmid,body.plat-plx .deck-B .dmid,body.skin-classic.plat-plx .dmid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"plat"!important}
+body.plat-plx .plat{justify-content:center}
+
+/* =====================================================================
+   v1.6 · desplegables lentos y panel de pistas flotante (no mueve el plato)
+   ===================================================================== */
+.stembox{position:relative;z-index:6}
+.stembox .stems,.stembox.open .stems{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) auto;position:absolute;left:0;right:0;bottom:calc(100% + 4px);
+  background:rgba(11,14,18,.96);backdrop-filter:blur(6px);box-shadow:0 -10px 30px rgba(0,0,0,.6),inset 0 0 10px rgba(0,0,0,.7);border-color:#2c3340;
+  transform-origin:bottom center;transition:opacity .45s ease,transform .45s cubic-bezier(.2,.8,.2,1),visibility 0s linear .45s;opacity:0;transform:translateY(8px) scaleY(.92);visibility:hidden;pointer-events:none}
+.stembox.open .stems{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .45s ease,transform .45s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.stog b{transition:transform .45s ease}
+#menu{animation:zmenu .3s ease}
+@keyframes zmenu{from{opacity:0;transform:translateY(-6px)}}
+dialog[open]{animation:zdlg .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes zdlg{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.spane{animation:zfade .3s ease}
+@keyframes zfade{from{opacity:0}}
+select{transition:border-color .3s}
+
+body.eng-off #eng,body.eng-off #screenWrap>#eng{display:none!important}
+/* v1.6 · medidores con dB */
+canvas.vu{width:28px}
+.chf canvas.vu{width:30px}
+.vdb{font:600 10px var(--mono);color:#9fe8ff;white-space:nowrap;min-width:52px;text-align:center}
+.vdb.hot{color:#ff5a6a}
+/* ventanas movibles */
+dialog .draghandle{cursor:move}
+dialog.moved{margin:0!important}
+#dlgMsg,#dlgPlug,#dlgTheme{z-index:60}
+#btnMsg.open,#btnPlug.open{border-color:var(--gold);color:#fff}
+/* lista: carátula y preescucha */
+.pli{grid-template-columns:22px 26px 18px minmax(0,1fr) 62px 16px 16px}
+.pli .cv{width:26px;height:26px;border-radius:4px;background:#0c0f13;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#5b6573;font-size:12px}
+.pli .cv img{width:100%;height:100%;object-fit:cover;display:block}
+.pli .pv{cursor:pointer;opacity:.55;font-size:12px;text-align:center}
+.pli .pv:hover,.pli.prev .pv{opacity:1}
+.pli.prev{background:rgba(47,155,255,.12)}
+/* inicio y cierre */
+.startgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.startgrid button{padding:12px;font-size:14px}
+.stlist{display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow:auto;margin:6px 0 10px}
+.stlist button{display:flex;justify-content:space-between;gap:12px;text-align:left;padding:8px 10px}
+.stlist small{color:var(--dim)}
+#dlgClose input{width:100%}
+/* controles ocultos de la mesa (en Ajustes) */
+.ctlchk{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0}
+.hiddenctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border:1px dashed var(--bd);border-radius:6px;margin:6px 0}
+.hiddenctl.empty{display:none}
+/* personalizar */
+.thgrid{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:8px 14px;margin:8px 0}
+.thgrid label{display:flex;flex-direction:column;gap:3px}
+.thgrid input[type=color]{width:100%;height:30px;padding:0;border:1px solid var(--bd);border-radius:5px;background:none}
+body.themed button:not(.on):not(.primary){background:linear-gradient(var(--btn),var(--btn2));border-color:var(--bd)}
+body.themed input[type=range]{accent-color:var(--fader)}
+body.themed #top,body.themed #center,body.themed #lib,body.themed #pl{background-color:var(--p1)}
+/* texto del vídeo */
+#dlgMsg .msggrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.skin-classic .chf .vdb{font-size:9px;min-width:0;line-height:1}
