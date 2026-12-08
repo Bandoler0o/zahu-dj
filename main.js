@@ -273,6 +273,7 @@ function setupIpc() {
   ipcMain.handle('zahu-dir', (_e, sub) => zahuDir(sub));
   ipcMain.handle('list-files', async (_e, dir, ext) => { try { const ns = await fsp.readdir(dir); const out = []; for (const n of ns) { if (ext && !n.toLowerCase().endsWith(ext)) continue; const p = path.join(dir, n); try { const st = await fsp.stat(p); if (st.isFile()) out.push({ name: n, path: p, mtime: st.mtimeMs, size: st.size }); } catch { } } return out.sort((a, b) => b.mtime - a.mtime); } catch { return []; } });
   ipcMain.handle('delete-file', async (_e, p) => { try { await fsp.unlink(p); return true; } catch { return false; } });
+  ipcMain.handle('arch-info', () => ({ arch: process.arch, rosetta: !!app.runningUnderARM64Translation, platform: process.platform }));
   ipcMain.on('close-ack', e => { const w = BrowserWindow.fromWebContents(e.sender); if (w && w._ackT) { clearTimeout(w._ackT); w._ackT = null; } });
   ipcMain.on('close-answer', (e, ok) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; w._asking = false; if (ok) { w._okClose = true; w.close(); } });
   ipcMain.handle('write-tags', async (_e, file, tags) => { try { return await writeTags(file, tags); } catch (err) { return { ok: false, error: String(err && err.message || err) }; } });
@@ -322,7 +323,7 @@ async function downloadTo(url, dest, onPct) {
 }
 const installKind = () => process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : 'instalador') : process.platform === 'darwin' ? 'mac' : null;
 function assetFor(rel, kind) {
-  const re = kind === 'instalador' ? /Instalador.*\.exe$/i : kind === 'portable' ? /Portable.*\.exe$/i : new RegExp('-' + process.arch + '\\.dmg$', 'i');
+  const re = kind === 'instalador' ? /Instalador.*\.exe$/i : kind === 'portable' ? /Portable.*\.exe$/i : new RegExp('-' + (app.runningUnderARM64Translation ? 'arm64' : process.arch) + '\\.dmg$', 'i');
   return (rel.assets || []).find(a => re.test(a.name));
 }
 // Mac: sustituir la app por la nueva sin certificado de Apple (copia directa en Aplicaciones)

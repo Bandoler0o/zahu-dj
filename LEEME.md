@@ -2,6 +2,14 @@
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
+## Novedades de la 1.6.2 (menos CPU)
+- Nuevo ajuste **Rendimiento de la interfaz**, en Ajustes → Sistema:
+  - **Equilibrado** (por defecto): 30 imágenes por segundo;
+  - **Máxima fluidez**: 60 imágenes por segundo;
+  - **Ahorro**: 20 imágenes por segundo.
+- Con Equilibrado, la interfaz gasta en torno a un tercio menos de CPU. El sonido no cambia, porque va aparte.
+- **Mac con chip Apple (M1/M2/M3/M4):** si la app instalada es la versión Intel, que funciona a través de Rosetta, la app avisa y se pone en Ahorro. Hay que instalar el archivo **ZAHU-DJ-…-arm64.dmg**. A partir de ahora, la actualización automática ya descarga la versión arm64.
+
 ## Novedades de la 1.6.1 (menos memoria y sin cortes)
 - Las canciones ya se reproducían por partes, según suenan, sin cargarse enteras. Lo que gastaba memoria era el **análisis**, que decodificaba el archivo entero. Ahora:
   - analiza a 22 kHz, con la mitad de memoria;

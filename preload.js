@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('zahu', {
   aiCancel: (job) => ipcRenderer.invoke('ai-cancel', job),
   onAskClose: cb => ipcRenderer.on('ask-close', () => { ipcRenderer.send('close-ack'); cb(); }),
   closeAnswer: ok => ipcRenderer.send('close-answer', !!ok),
+  archInfo: () => ipcRenderer.invoke('arch-info'),
   writeTags: (file, tags) => ipcRenderer.invoke('write-tags', file, tags),
   appVersion: () => ipcRenderer.invoke('app-version'),
   keepAwake: (on, display) => ipcRenderer.invoke('keep-awake', on, display),
