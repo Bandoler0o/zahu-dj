@@ -1293,7 +1293,7 @@ function bindDeck(d) {
   ui.plat.addEventListener('pointerup', () => { la = null; tdrag = false; });
   function platAngle(e) { const b = ui.plat.getBoundingClientRect(), L = d._pc, sx = b.width / ui.plat.width; const cx = L && L.cx ? b.left + L.cx * sx : b.left + b.width * 0.46, cy = L && L.cy ? b.top + L.cy * sx : b.top + b.height * 0.52; return Math.atan2(e.clientY - cy, e.clientX - cx); }
   d.sizePlat = () => {
-    const box = $('.plat', r).getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    const box = $('.plat', r).getBoundingClientRect(), dpr = Math.min(perf().dpr, devicePixelRatio || 1);
     if (settings.platStyle === 'plx') { const w = Math.max(80, Math.floor(box.width)), h = Math.max(60, Math.floor(box.height)); ui.plat.style.width = w + 'px'; ui.plat.style.height = h + 'px'; ui.plat.width = Math.round(w * dpr); ui.plat.height = Math.round(h * dpr); }
     else { const s = Math.max(60, Math.floor(Math.min(box.width, box.height))); ui.plat.style.width = ui.plat.style.height = s + 'px'; ui.plat.width = ui.plat.height = Math.round(s * dpr); }
     d._platKey = null;
@@ -3195,7 +3195,11 @@ function logicTick() {
 setInterval(() => { for (const d of decks) if (d.loop && d.playing && d.time >= d.loop.end) d.seek(d.loop.start + (d.time - d.loop.end)); }, 8);
 let lastT = performance.now(), frame = 0;
 const vuBuf = new Float32Array(1024);
+// rendimiento: cuántas veces por segundo se redibuja la interfaz y con qué resolución
+const PERF = { alto: { fps: 60, dpr: 2 }, eq: { fps: 30, dpr: 1.5 }, eco: { fps: 20, dpr: 1 } };
+const perf = () => PERF[settings.perf] || PERF.eq;
 function draw(now) {
+  { const P = perf(); if (P.fps < 59 && now - lastT < 1000 / P.fps - 3) { requestAnimationFrame(draw); return; } }
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; frame++;
   if (!freqData) freqData = new Uint8Array(anF.frequencyBinCount);
   anF.getByteFrequencyData(freqData);
@@ -3212,14 +3216,14 @@ function draw(now) {
   if (l > 0.97) NV.pk[0] = now + 700; if (r > 0.97) NV.pk[1] = now + 700;
   if (!classic()) drawNeedleVU($('#needleVU'), lD, rD, (mComp.reduction || 0) + (limiter.reduction || 0) + (limW ? limGR : 0), dt); drawHVU($('#topVU'), [l, r]); cxFrame(l, r); sumFrame(l, r); stemFrame();
   const engOn = settings.mode === 'music' && settings.musicScreen === 'info' && !karaOnly(); if (frame % 10 === 0) document.body.classList.toggle('eng-off', !engOn);
-  const wrap = $('#screenWrap'), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
+  const wrap = $('#screenWrap'), dpr = Math.min(perf().dpr === 2 ? 2 : 1, devicePixelRatio || 1), W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
   if (W && H) {
     paintLayers(MAIN, W, H, false);
     if (engOn) { const ec = $('#eng'); if (ec.width !== W || ec.height !== H) { ec.width = W; ec.height = H; } drawEng(ec.getContext('2d'), W, H); }
   }
   if (rec && rec.vcv) renderScreen(rec.vcv.getContext('2d'), rec.vcv.width, rec.vcv.height);
   if (frame % 3 === 0) drawMixPreview();
-  if (frame % 30 === 0) {
+  if (frame % Math.round(perf().fps / 2) === 0) {
     const d = new Date(); $('#clock').textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
     const ld = leadDeck(); $('#nowTitle').textContent = ld && ld.track ? `${ld.id} ▸ ${label(ld.track)}` : 'ZAHU DJ';
     if (rec) $('#btnRec').textContent = '● ' + fmtDur((Date.now() - recT0) / 1000);
@@ -4221,7 +4225,18 @@ function rowMenu(e, t) {
   m.onchange = null; m.onclick = ev => { const a = ev.target.closest('[data-r]'); if (!a) return; m.style.display = 'none'; const k = a.dataset.r; if (k === 'play') libPlayNext(t); else if (k === 'pl') addToPL([t]); else if (k === 'pv') previewTrack(t); else if (k === 'ed') editTags(t); else if (k === 'cut') openCueEditor(t); };
 }
 
+async function initPerf() {
+  const sel = $('#setPerf'); if (sel) { sel.value = settings.perf || 'eq'; sel.onchange = () => { settings.perf = sel.value; saveSettings(); decks.forEach(d => { d._platKey = null; d.sizePlat && d.sizePlat(); }); toast('Rendimiento: ' + sel.options[sel.selectedIndex].text, 2500); }; }
+  try {
+    const a = host && host.archInfo ? await host.archInfo() : null;
+    if (a && a.rosetta) {
+      settings.perf = settings.perf || 'eco'; if (sel) sel.value = settings.perf;
+      toast('⚠ Tu Mac es Apple Silicon (M1/M2/M3/M4), pero esta copia de ZAHU DJ es la de Intel y va por Rosetta: gasta mucha más CPU y puede cortarse. Descarga el archivo …-arm64.dmg (la próxima actualización automática ya lo hará sola).', 15000);
+    }
+  } catch { }
+}
 function initV16() {
+  initPerf();
   if (!settings.v16) { settings.v16 = true; if (settings.aiModel === 'htdemucs_ft') settings.aiModel = 'htdemucs_6s'; saveSettings(); const s = $('#setAiModel'); if (s) s.value = settings.aiModel; }
   $$('dialog').forEach(makeDraggable);
   initMsg16(); initPlug16(); initTheme16(); applyCtlVis();
