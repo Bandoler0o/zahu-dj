@@ -184,7 +184,7 @@ function setupIpc() {
     const st = await fsp.stat(file);
     const out = path.join(cacheDir(), 'stems', hashOf(file + st.mtimeMs));
     const dir = path.join(out, model, path.parse(file).name);
-    const names = ['vocals', 'drums', 'bass', 'other'];
+    const names = model === 'htdemucs_6s' ? ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'] : ['vocals', 'drums', 'bass', 'other'];
     const at = d => Object.fromEntries(names.map(n => [n, path.join(d, n + '.wav')]));
     const ok = d => names.every(n => fs.existsSync(path.join(d, n + '.wav')));
     const clean = path.join(dir, 'limpio');
@@ -273,7 +273,10 @@ function setupIpc() {
   ipcMain.handle('zahu-dir', (_e, sub) => zahuDir(sub));
   ipcMain.handle('list-files', async (_e, dir, ext) => { try { const ns = await fsp.readdir(dir); const out = []; for (const n of ns) { if (ext && !n.toLowerCase().endsWith(ext)) continue; const p = path.join(dir, n); try { const st = await fsp.stat(p); if (st.isFile()) out.push({ name: n, path: p, mtime: st.mtimeMs, size: st.size }); } catch { } } return out.sort((a, b) => b.mtime - a.mtime); } catch { return []; } });
   ipcMain.handle('delete-file', async (_e, p) => { try { await fsp.unlink(p); return true; } catch { return false; } });
-  ipcMain.handle('set-icon', (e, dataURL) => { try { const img = nativeImage.createFromDataURL(dataURL); const w = BrowserWindow.fromWebContents(e.sender); if (w && process.platform !== 'darwin') w.setIcon(img); if (process.platform === 'darwin' && app.dock) app.dock.setIcon(img); return true; } catch { return false; } });
+  ipcMain.on('close-ack', e => { const w = BrowserWindow.fromWebContents(e.sender); if (w && w._ackT) { clearTimeout(w._ackT); w._ackT = null; } });
+  ipcMain.on('close-answer', (e, ok) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; w._asking = false; if (ok) { w._okClose = true; w.close(); } });
+  ipcMain.handle('write-tags', async (_e, file, tags) => { try { return await writeTags(file, tags); } catch (err) { return { ok: false, error: String(err && err.message || err) }; } });
+  ipcMain.handle('set-icon', (e, dataURL) => { try { const img = nativeImage.createFromDataURL(dataURL); try { fs.writeFileSync(path.join(app.getPath('userData'), 'icono.png'), img.toPNG()); } catch { } const w = BrowserWindow.fromWebContents(e.sender); if (w && process.platform !== 'darwin') w.setIcon(img); if (process.platform === 'darwin' && app.dock) app.dock.setIcon(img); return true; } catch { return false; } });
   ipcMain.handle('factory-reset', async () => { for (const f of ['ventana.json', 'actualizaciones.json']) { try { fs.unlinkSync(path.join(app.getPath('userData'), f)); } catch { } } return true; });
   ipcMain.handle('update-mode', (_e, auto) => { const st = updState(); st.auto = !!auto; saveUpdState(st); return true; });
   ipcMain.handle('update-install-now', () => { if (pendingUpd) { const p = pendingUpd; pendingUpd = null; installNow(p, true); } return true; });
@@ -358,12 +361,14 @@ ${reopen ? '/usr/bin/open ' + q(b) : ''}
 }
 let updBusy = false, pendingUpd = null;
 function installNow(p, reopen) {
+  quittingForUpdate = true;
   try {
     if (p.kind === 'instalador') spawn(p.dest, reopen ? [] : ['/S'], { detached: true, stdio: 'ignore' }).unref();
     else if (p.kind === 'mac') macReplace(p.dest, reopen).catch(() => { });
     if (reopen) setTimeout(() => app.quit(), 400);
   } catch { }
 }
+let quittingForUpdate = false;
 app.on('before-quit', () => { if (pendingUpd) { const p = pendingUpd; pendingUpd = null; installNow(p, false); } });
 async function checkUpdates(win, manual) {
   const kind = installKind();
@@ -427,7 +432,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: wb.width || 1480, height: wb.height || 920, x: wb.x, y: wb.y, minWidth: 1100, minHeight: 680,
     backgroundColor: '#0b0d10', title: 'ZAHU DJ',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: (() => { const u = path.join(app.getPath('userData'), 'icono.png'); return fs.existsSync(u) ? nativeImage.createFromPath(u) : path.join(__dirname, 'build', 'icon.png'); })(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: false, backgroundThrottling: false
@@ -448,7 +453,14 @@ function createWindow() {
   });
   if (wb.max) win.maximize();
   const saveB = () => { try { if (win.isDestroyed()) return; const b = win.getNormalBounds(); fs.writeFileSync(winFile(), JSON.stringify({ ...b, max: win.isMaximized() })); } catch { } };
-  win.on('close', saveB); win.on('resize', () => { clearTimeout(win._sb); win._sb = setTimeout(saveB, 800); }); win.on('move', () => { clearTimeout(win._sb); win._sb = setTimeout(saveB, 800); });
+  // al cerrar, la interfaz pregunta si guardar la sesión; si no contesta en 2 s se cierra igual
+  win.on('close', e => {
+    saveB();
+    if (win._okClose || quittingForUpdate) return;
+    e.preventDefault(); if (win._asking) return; win._asking = true;
+    const t = setTimeout(() => { win._okClose = true; if (!win.isDestroyed()) win.close(); }, 2000);
+    win._ackT = t; win.webContents.send('ask-close');
+  }); win.on('resize', () => { clearTimeout(win._sb); win._sb = setTimeout(saveB, 800); }); win.on('move', () => { clearTimeout(win._sb); win._sb = setTimeout(saveB, 800); });
   // si la interfaz se cae, se vuelve a abrir sola y recupera su estado guardado
   win.webContents.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && !win.isDestroyed()) setTimeout(() => { if (!win.isDestroyed()) win.loadURL('zahu://local/index.html'); }, 800); });
   win.loadURL('zahu://local/index.html');
@@ -473,3 +485,47 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => { for (const p of jobs.values()) p.kill(); app.quit(); });
+
+
+/* ---------- escribir título y artista en el archivo original ---------- */
+// MP3: se reescribe la etiqueta ID3v2.3 conservando la carátula y el resto de datos.
+// Otros formatos: se renombra el archivo a «Artista - Título.ext».
+function id3Frame(id, text) {
+  const body = Buffer.concat([Buffer.from([1]), Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
+  const h = Buffer.alloc(10); h.write(id, 0, 'latin1'); h.writeUInt32BE(body.length, 4); return Buffer.concat([h, body]);
+}
+const syncsafe = n => Buffer.from([(n >> 21) & 127, (n >> 14) & 127, (n >> 7) & 127, n & 127]);
+async function writeTags(file, tags) {
+  const ext = path.extname(file).toLowerCase(), clean = v => String(v || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (ext === '.mp3') {
+    const buf = await fs.promises.readFile(file);
+    let audio = buf, frames = [];
+    if (buf.slice(0, 3).toString('latin1') === 'ID3') {
+      const ver = buf[3], size = ((buf[6] & 127) << 21) | ((buf[7] & 127) << 14) | ((buf[8] & 127) << 7) | (buf[9] & 127), end = 10 + size;
+      if (ver === 3 || ver === 4) {
+        let p = 10; if (buf[5] & 0x40) p += ver === 3 ? 4 + buf.readUInt32BE(10) : ((buf[10] & 127) << 21) | ((buf[11] & 127) << 14) | ((buf[12] & 127) << 7) | (buf[13] & 127);
+        while (p + 10 <= end) {
+          const id = buf.slice(p, p + 4).toString('latin1'); if (!/^[A-Z0-9]{4}$/.test(id)) break;
+          const fs_ = ver === 4 ? ((buf[p + 4] & 127) << 21) | ((buf[p + 5] & 127) << 14) | ((buf[p + 6] & 127) << 7) | (buf[p + 7] & 127) : buf.readUInt32BE(p + 4);
+          if (id !== 'TIT2' && id !== 'TPE1' && fs_ > 0) { const h = Buffer.from(buf.slice(p, p + 10)); h.writeUInt32BE(fs_, 4); frames.push(Buffer.concat([h, buf.slice(p + 10, p + 10 + fs_)])); }
+          p += 10 + fs_;
+        }
+      }
+      audio = buf.slice(end + ((buf[5] & 0x10) ? 10 : 0));
+    }
+    if (tags.title) frames.unshift(id3Frame('TIT2', tags.title));
+    if (tags.artist) frames.unshift(id3Frame('TPE1', tags.artist));
+    const body = Buffer.concat([...frames, Buffer.alloc(1024)]);
+    const head = Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0]), syncsafe(body.length)]);
+    const tmp = file + '.zahu-tmp';
+    await fs.promises.writeFile(tmp, Buffer.concat([head, body, audio]));
+    await fs.promises.rename(tmp, file);
+    return { ok: true, path: file };
+  }
+  const base = clean(tags.artist ? `${tags.artist} - ${tags.title}` : tags.title); if (!base) return { ok: false, error: 'Nombre vacío' };
+  let dst = path.join(path.dirname(file), base + path.extname(file));
+  if (dst === file) return { ok: true, path: file };
+  if (fs.existsSync(dst)) return { ok: false, error: 'Ya existe un archivo con ese nombre' };
+  await fs.promises.rename(file, dst);
+  return { ok: true, path: dst, renamed: true };
+}

@@ -2,6 +2,63 @@
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
+## Novedades de la 1.6
+
+**Platos**
+- Nuevo plato **Profesional DD-1**, inspirado en un tocadiscos de tracción directa. Tiene ZAHU en lugar de la marca original. Todos sus mandos funcionan:
+  - START/STOP y encendido;
+  - 33 y 45 rpm;
+  - TEMPO RANGE ±8, ±16 y ±50;
+  - RESET del tempo y deslizador de tempo con escala.
+- Todos los platos se integran en su caja: al cambiar el color de fondo cambia también el fondo que los rodea, no el plato. Se dibujan a la máxima resolución.
+- En el **Negro ZAHU TP**:
+  - el brazo queda como en la foto;
+  - solo se enciende la luz estroboscópica del plato que suena, en un haz suave hacia el plato;
+  - el ZAHU es más grande y brilla en el color que elijas.
+- **Color del vinilo** en Ajustes: negro, oro, plata, acero y más.
+- El centro del disco muestra el nombre del archivo. Es una imagen fija y ligera que no da tirones.
+- Abrir el desplegable de pistas ya no hace desaparecer el plato: el panel flota encima.
+
+**Sonido**
+- Mando **RUIDO** (0–100 %, 70 % por defecto) en cada canal de la mesa.
+- Separación en **7 pistas** con IA: voz, coros, batería, guitarra, bajo, piano y otros. Así se puede cantar sin la voz principal. El modelo `htdemucs_6s` es el recomendado.
+- Nuevo **limitador transparente con anticipación**: baja el volumen justo antes del pico, sin distorsión.
+- Nuevo perfil de sonido **Cálido y dulce**: natural, con un toque cálido y sin brillo áspero.
+- El botón **🎛 Plugins** está dentro de la mesa y abre su propia ventana.
+- Los medidores de cada canal muestran una **escala en dB** y el pico en dB al lado.
+
+**Pantalla y vídeo**
+- El vídeo se ajusta solo a la ventana.
+- En modo Música, la pantalla muestra **ondas visuales del sonido**. En Karaoke (voz quitada y letra activa) muestra **solo la letra**.
+- La onda general de arriba se dibuja con los **picos reales** de la canción y va sincronizada.
+- El botón **💬 Texto** abre y cierra una ventana para el texto y el logo del vídeo, con:
+  - todas las fuentes del sistema, grosor y cursiva;
+  - alineación, contorno, y color y opacidad de la franja.
+
+**Biblioteca y lista**
+- **Doble clic** en una canción: entra como siguiente en la lista, hace fundido y suena.
+- Selección con el teclado:
+  - ↑/↓ y Re Pág/Av Pág;
+  - Mayús para ampliar la selección;
+  - Ctrl/Cmd+A para seleccionarlas todas;
+  - Esc para quitar la selección.
+- La lista muestra la **carátula** y un botón 🎧 de **preescucha**. La preescucha se para al pulsar otra canción.
+- **Análisis automático en segundo plano** de las canciones sin analizar. No toca lo que suena y guarda los resultados.
+- Clic derecho en una canción → **Cambiar título y artista**:
+  - en MP3, se escribe dentro del archivo y se conserva la carátula;
+  - en los demás formatos, se renombra el archivo a «Artista - Título».
+
+**Interfaz y sesiones**
+- Todas las ventanas **se mueven** arrastrando su título. Con doble clic en el título vuelven a su sitio.
+- Los desplegables se abren y se cierran despacio.
+- En **Ajustes → Audio** se pueden quitar de la mesa Masterización, Igualar volumen, AutoMix, Sonido y Curva. Siguen funcionando desde Ajustes.
+- Tamaño y tipo de letra de la interfaz.
+- **🎨 Personalizar la interfaz**: colores de fondo, paneles, texto, botones, faders y perillas, y tipo de plato. Trae estilos rápidos.
+- Los logos llevan el texto **ZAHU DJ**, y la app se abre con el logo elegido.
+- **Al abrir**, la app pregunta si continuar, empezar una sesión nueva o abrir una sesión guardada.
+- **Al cerrar**, pregunta si guardar la sesión.
+- Las dos preguntas se pueden desactivar en Ajustes → Sistema.
+
 ## Novedades de la 1.5
 - **Platos:**
   - nuevo giradiscos negro **ZAHU TP**, con logo Z ZAHU y luces estroboscópicas que iluminan los puntos del plato al girar;

@@ -1,7 +1,7 @@
 {
   "name": "zahu-dj",
   "productName": "ZAHU DJ",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "ZAHU DJ — mezcla de música y vídeo con automix, karaoke y separación de pistas",
   "main": "main.js",
   "author": "Sergio García Márquez",

@@ -7,7 +7,7 @@ import numpy as np
 import soundfile as sf
 
 N, HOP = 4096, 1024
-NAMES = ['vocals', 'drums', 'bass', 'other']
+ALL = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other']
 
 
 def stft_block(x, starts, win):
@@ -18,6 +18,8 @@ def stft_block(x, starts, win):
 
 def main(src_dir, out_dir, fuerza):
     os.makedirs(out_dir, exist_ok=True)
+    NAMES = [n for n in ALL if os.path.exists(os.path.join(src_dir, n + '.wav'))]
+    K = len(NAMES)
     data, sr = [], 44100
     for n in NAMES:
         a, sr = sf.read(os.path.join(src_dir, n + '.wav'), dtype='float32', always_2d=True)
@@ -56,7 +58,7 @@ def main(src_dir, out_dir, fuerza):
         M[0] = M[0] - moved
         rest = M[1:].sum(axis=0) + 1e-12
         M[1:] = M[1:] + moved[None] * (M[1:] / rest[None])
-        for i in range(4):
+        for i in range(K):
             Y = mix * M[i][None]
             fr = np.fft.irfft(Y, n=N, axis=-1) * win
             for j, s in enumerate(st):
