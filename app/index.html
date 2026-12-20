@@ -279,6 +279,8 @@
   </div></section>
   <section class="spane" data-st="ia"><fieldset><legend>Inteligencia artificial (opcional)</legend>
       <label>Comando de Python<input id="setPy"></label>
+      <label>Separar con IA automáticamente<select id="setAiAuto"><option value="load">Sí: cada canción que cargues en un plato (en segundo plano, con prioridad baja)</option><option value="off">No: solo al pulsar ✂ IA</option></select></label>
+      <label>Calidad de la separación<select id="setAiQ"><option value="max">Máxima (2 pasadas, más limpia, tarda el doble)</option><option value="normal">Normal (más rápida)</option></select></label>
       <label>Separación de voz (Demucs)<select id="setAiModel"><option value="htdemucs_6s">7 pistas: voz, coros, batería, guitarra, bajo, piano y otros (htdemucs_6s, recomendado)</option><option value="htdemucs_ft">Voz más limpia, 5 pistas sin guitarra ni piano (htdemucs_ft, más lento)</option><option value="htdemucs">Rápida: htdemucs</option></select></label>
       <label class="chk"><input type="checkbox" id="setAiClean"> Limpiar restos de voz en los instrumentos y ruidos de la IA después de separar</label>
       <label class="chk"><input type="checkbox" id="setLyrSep"> Separar la voz antes de transcribir letras (mucho más preciso, tarda más)</label>

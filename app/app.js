@@ -668,6 +668,7 @@ class Deck {
   }
   // ---- separación de pistas
   applyStems() {
+    if (!this.stems && this.track && this.track.stems && !this._usingAI && Object.values(this.stemVals).some(x => x !== 100)) { this._usingAI = true; const tr = this.track; this.useStems(tr.stems).then(() => { this.updTitle(); this.updStemAvail(); }).catch(() => { }).finally(() => { this._usingAI = false; }); }
     const v = this.stemVals, now = ctx.currentTime, set = (g, x) => g.gain.setTargetAtTime(x / 100, now, 0.03);
     const cl = clamp((this.cleanAmt || 0) / 100, 0, 1);
     if (this.sep) this.sep.parameters.get('clean').setTargetAtTime(cl, now, 0.05);
@@ -705,7 +706,7 @@ class Deck {
     if (this.playing) els.forEach(a => a.play().catch(() => { }));
     this.applyStems();
   }
-  updStemAvail() { if (!this.ui) return; AI_ONLY.forEach(k => { const st = this.ui.stems[k]; if (!st) return; const ok = !!(this.stems && this.stems.g[k]); st.label.classList.toggle('na', !ok); st.label.title = ok ? '' : (k === 'guitarra' ? 'La guitarra' : 'El piano') + ' por separado necesita la separación con IA (✂ IA, modelo de 7 pistas)'; }); }
+  updStemAvail() { if (!this.ui) return; AI_ONLY.forEach(k => { const st = this.ui.stems[k]; if (!st) return; const ok = !!(this.stems && this.stems.g[k]) || !!(this.track && this.track.stems && this.track.stems[k === 'guitarra' ? 'guitar' : 'piano']); st.label.classList.toggle('na', !ok); st.label.title = ok ? '' : (k === 'guitarra' ? 'La guitarra' : 'El piano') + ' por separado necesita la separación con IA (✂ IA, modelo de 7 pistas)'; }); }
   clearStems() {
     if (!this.stems) return;
     this.stems.els.forEach(a => { a.pause(); a.removeAttribute('src'); a.load(); });
@@ -884,18 +885,24 @@ function analyzeAsync(ab) {
     .catch(() => analyzeCore(monoOf(ab), ab.sampleRate, ab.duration));
 }
 function renderWave(peaks) {
-  const W = peaks.length, H = 120, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  // ondas de 3 bandas: graves (azul), medios (ámbar) y agudos (blanco), con relieve y picos marcados
+  const W = peaks.length, H = 140, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), mid = H / 2; let top = 1e-4, bl = 1e-6, bm = 1e-6, bh = 1e-6;
   for (const p of peaks) { top = Math.max(top, p.mx, -p.mn); bl = Math.max(bl, p.lo); bm = Math.max(bm, p.md); bh = Math.max(bh, p.hi); }
-  g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, mid, W, 1);
+  const sm = (k, i) => { const a = peaks[Math.max(0, i - 1)][k], b = peaks[i][k], c = peaks[Math.min(W - 1, i + 1)][k]; return 0.25 * a + 0.5 * b + 0.25 * c; };
+  const grad = (c0, c1) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, c1); gr.addColorStop(0.5, c0); gr.addColorStop(1, c1); return gr; };
+  const env = grad('rgba(70,110,190,.35)', 'rgba(40,60,110,.25)'), lo = grad('#3f7bff', '#16307a'), md = grad('#ffb23a', '#9a4c00'), hi = grad('rgba(255,255,255,.92)', 'rgba(160,180,216,.75)');
   for (let x = 0; x < W; x++) {
-    const p = peaks[x], up = p.mx / top * mid * 0.95, dn = -p.mn / top * mid * 0.95, r = p.rms / top * mid * 0.95;
-    const l = p.lo / bl, m = p.md / bm, h = p.hi / bh, s = l + m + h + 1e-6;
-    const R = (255 * l + 70 * m + 60 * h) / s, G = (60 * l + 225 * m + 160 * h) / s, B = (55 * l + 90 * m + 255 * h) / s;
-    g.fillStyle = `rgba(${R | 0},${G | 0},${B | 0},.55)`; g.fillRect(x, mid - up, 1, up + dn);
-    g.fillStyle = `rgb(${Math.min(255, R + 60) | 0},${Math.min(255, G + 60) | 0},${Math.min(255, B + 60) | 0})`; g.fillRect(x, mid - r, 1, r * 2);
+    const p = peaks[x], up = p.mx / top * mid * 0.96, dn = -p.mn / top * mid * 0.96, amp = Math.max(up, dn);
+    g.fillStyle = env; g.fillRect(x, mid - up, 1, up + dn);
+    const l = Math.sqrt(sm('lo', x) / bl), m = Math.sqrt(sm('md', x) / bm), h = Math.sqrt(sm('hi', x) / bh), sc = amp;
+    const hl = Math.min(amp, sc * l * 0.98), hm = Math.min(amp, sc * m * 0.72), hh = Math.min(amp * 0.6, sc * h * 0.32);
+    g.fillStyle = lo; g.fillRect(x, mid - hl, 1, hl * 2);
+    g.fillStyle = md; g.fillRect(x, mid - hm, 1, hm * 2);
+    g.fillStyle = hi; g.fillRect(x, mid - hh, 1, hh * 2);
     if (p.mx >= 0.985 || p.mn <= -0.985) { g.fillStyle = '#ff2a3d'; g.fillRect(x, 0, 1, 4); g.fillRect(x, H - 4, 1, 4); }
   }
+  g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, mid, W, 1);
   return cv;
 }
 
@@ -1423,17 +1430,19 @@ function drawJog(d, dt) {
 /* ---- giradiscos negro de tracción directa (estilo ZAHU TP) ---- */
 function noiseTex(g, x, y, w, h, a) { const im = g.getImageData(x, y, w, h), D = im.data; for (let i = 0; i < D.length; i += 4) { const n = (Math.random() - 0.5) * a; D[i] += n; D[i + 1] += n; D[i + 2] += n; } g.putImageData(im, x, y); }
 function drawGrooves(g, cx, cy, r0, r1, S, seed) {
-  // surcos bien visibles: anillos finos claros/oscuros, separaciones entre canciones y borde de entrada
+  // surcos finos con relieve: cada anillo mezcla claro/oscuro al azar; zonas lisas entre canciones; entrada y salida brillantes
   let rnd = seed || 7; const R = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
-  const step = Math.max(1, S * 0.0016), gaps = [0.42, 0.55, 0.66, 0.77, 0.88].map(f => r0 + (r1 - r0) * (f + (R() - 0.5) * 0.04));
-  g.lineWidth = Math.max(0.7, step * 0.6);
+  const step = Math.max(0.75, S * 0.0011), gaps = [0.36, 0.52, 0.64, 0.75, 0.86].map(f => r0 + (r1 - r0) * (f + (R() - 0.5) * 0.05));
+  let band = 0.5;
   for (let rr = r0; rr < r1; rr += step) {
-    const gap = gaps.some(q => Math.abs(rr - q) < S * 0.0035);
-    g.strokeStyle = gap ? 'rgba(0,0,0,.55)' : (Math.floor(rr / step) % 2 ? `rgba(255,255,255,${0.05 + R() * 0.07})` : `rgba(0,0,0,${0.25 + R() * 0.2})`);
+    const gap = gaps.some(q => Math.abs(rr - q) < S * 0.003); band += (R() - 0.5) * 0.12; band = clamp(band, 0.2, 0.8);
+    g.lineWidth = step * 0.62;
+    g.strokeStyle = gap ? 'rgba(0,0,0,.6)' : (Math.floor(rr / step) % 2 ? `rgba(255,255,255,${(0.035 + R() * 0.05) * (0.6 + band)})` : `rgba(0,0,0,${0.22 + R() * 0.22})`);
     g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke();
   }
-  gaps.forEach(q => { g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = Math.max(1, S * 0.0012); g.beginPath(); g.arc(cx, cy, q + S * 0.0042, 0, 7); g.stroke(); });
-  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = Math.max(1, S * 0.003); g.beginPath(); g.arc(cx, cy, r1, 0, 7); g.stroke();
+  gaps.forEach(q => { const gg = g.createRadialGradient(cx, cy, q - S * 0.003, cx, cy, q + S * 0.004); gg.addColorStop(0, 'rgba(255,255,255,0)'); gg.addColorStop(0.5, 'rgba(255,255,255,.09)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = gg; g.lineWidth = S * 0.006; g.beginPath(); g.arc(cx, cy, q, 0, 7); g.stroke(); });
+  g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = Math.max(1, S * 0.0028); g.beginPath(); g.arc(cx, cy, r1, 0, 7); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = Math.max(1, S * 0.006); g.beginPath(); g.arc(cx, cy, r0 + S * 0.004, 0, 7); g.stroke();
 }
 /* =====================================================================
    v1.6 · PLATOS: nitidez máxima, fondos integrados, luces de haz,
@@ -1455,8 +1464,18 @@ function drawRecord(g, d, cx, cy, R, S) {
   drawGrooves(g, cx, cy, R * 0.37, R * 0.985, S, 11 + d.side);
 }
 function recordSheen(cx, cy, R, S, strong) {
+  // brillo en abanico de un foco sobre los surcos: dos lóbulos opuestos, suaves, más intensos en el centro del surco
   const c = document.createElement('canvas'); c.width = c.height = Math.max(1, Math.round(S)); const sh = c.getContext('2d');
-  if (sh.createConicGradient) { const a = strong ? 0.32 : 0.14, cg = sh.createConicGradient(-0.9, cx, cy); [[0, 0], [0.05, a], [0.11, 0], [0.5, 0], [0.55, a * 0.8], [0.61, 0], [1, 0]].forEach(([o, v]) => cg.addColorStop(o, `rgba(255,255,255,${v})`)); sh.fillStyle = cg; sh.beginPath(); sh.arc(cx, cy, R * 0.985, 0, 7); sh.arc(cx, cy, R * 0.35, 0, 7, true); sh.fill(); }
+  if (sh.createConicGradient) {
+    const a = strong ? 0.42 : 0.2, cg = sh.createConicGradient(-0.95, cx, cy), lobe = (o, k) => [[o - 0.075, 0], [o - 0.045, a * 0.18 * k], [o - 0.02, a * 0.6 * k], [o, a * k], [o + 0.02, a * 0.6 * k], [o + 0.045, a * 0.18 * k], [o + 0.075, 0]];
+    [[0, 0], ...lobe(0.1, 1), [0.4, 0], ...lobe(0.6, 0.7), [1, 0]].filter(([o]) => o >= 0 && o <= 1).sort((x, y) => x[0] - y[0]).forEach(([o, v]) => cg.addColorStop(o, `rgba(255,255,255,${v.toFixed(3)})`));
+    sh.fillStyle = cg; sh.beginPath(); sh.arc(cx, cy, R * 0.985, 0, 7); sh.arc(cx, cy, R * 0.36, 0, 7, true); sh.fill();
+    // más brillo a media distancia del centro y menos en los bordes
+    sh.globalCompositeOperation = 'destination-in'; const rg = sh.createRadialGradient(cx, cy, R * 0.36, cx, cy, R);
+    rg.addColorStop(0, 'rgba(0,0,0,.35)'); rg.addColorStop(0.45, 'rgba(0,0,0,1)'); rg.addColorStop(0.85, 'rgba(0,0,0,.85)'); rg.addColorStop(1, 'rgba(0,0,0,.3)'); sh.fillStyle = rg; sh.fillRect(0, 0, c.width, c.height);
+    // irisación muy leve en el brillo (como la luz sobre el vinilo)
+    sh.globalCompositeOperation = 'source-atop'; const ir = sh.createConicGradient(-0.95, cx, cy); ['rgba(120,180,255,.10)', 'rgba(255,255,255,0)', 'rgba(255,200,120,.08)', 'rgba(255,255,255,0)', 'rgba(120,180,255,.10)'].forEach((v, i, A) => ir.addColorStop(i / (A.length - 1), v)); sh.fillStyle = ir; sh.fillRect(0, 0, c.width, c.height);
+  }
   return c;
 }
 // centro del disco: el nombre del archivo (imagen fija y ligera)
@@ -1745,44 +1764,67 @@ function drawArm(g, S, cx, cy, R, p, d, col, PX, PY) {
   const pOut = phiFor(R * 0.94), pIn = phiFor(R * 0.37), rest = pOut + 0.45;
   let phi = !d.track ? rest : (!d.playing && p === 0 ? pOut + 0.06 : pOut + (pIn - pOut) * p);
   d._phi = d._phi == null ? phi : d._phi + (phi - d._phi) * 0.2; phi = d._phi;
-  const aa = a0 - phi, ux = Math.cos(aa), uy = Math.sin(aa), nx = -uy, ny = ux;
+  const aa = a0 - phi, ux = Math.cos(aa), uy = Math.sin(aa);
+  // normal que mira HACIA el centro del plato (o) y hacia fuera (−o)
+  let nx = -uy, ny = ux; if (nx * (cx - px) + ny * (cy - py) < 0) { nx = -nx; ny = -ny; }
   const P = (t, n) => [px + ux * L * t + nx * L * n, py + uy * L * t + ny * L * n];
-  const [c1x, c1y] = P(0.32, 0.05), [c2x, c2y] = P(0.58, -0.07), [ex, ey] = P(0.82, 0.03), tx = px + ux * L, ty = py + uy * L;
+  // tubo en «S» (como el PLX): recto al salir del pivote, se abre hacia fuera y en el centro dobla hacia el plato
+  const p0 = P(0.04, 0), c1 = P(0.30, -0.004), c2 = P(0.40, -0.055), m = P(0.55, -0.05), c3 = P(0.68, -0.045), c4 = P(0.74, 0.035), e = P(0.86, 0.05), k = P(0.90, 0.05);
+  const tx = px + ux * L, ty = py + uy * L, lw = S * 0.0135;
   // soporte de descanso
   const rx = px + Math.cos(a0 - rest) * L * 0.62, ry = py + Math.sin(a0 - rest) * L * 0.62;
-  g.fillStyle = '#23272d'; g.beginPath(); g.arc(rx, ry, S * 0.02, 0, 7); g.fill(); g.strokeStyle = '#4a515b'; g.lineWidth = S * 0.004; g.stroke();
-  const path = () => { g.beginPath(); g.moveTo(px, py); g.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey); g.lineTo(tx - ux * S * 0.025, ty - uy * S * 0.025); };
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  g.save(); g.translate(S * 0.012, S * 0.02); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = S * 0.018; path(); g.stroke(); g.restore();
-  g.strokeStyle = '#2b2f35'; g.lineWidth = S * 0.019; path(); g.stroke();
-  g.strokeStyle = '#8d949d'; g.lineWidth = S * 0.0155; path(); g.stroke();
-  g.strokeStyle = '#c9ced5'; g.lineWidth = S * 0.011; path(); g.stroke();
-  g.save(); g.translate(-nx * S * 0.0028, -ny * S * 0.0028); g.strokeStyle = '#f7f9fb'; g.lineWidth = S * 0.0045; path(); g.stroke(); g.restore();
-  g.save(); g.translate(nx * S * 0.004, ny * S * 0.004); g.strokeStyle = 'rgba(40,44,50,.55)'; g.lineWidth = S * 0.002; path(); g.stroke(); g.restore();
-  // cápsula
-  const ha = Math.atan2(ty - ey, tx - ex) + 0.38;
-  g.save(); g.translate(tx, ty); g.rotate(ha);
-  const hg = g.createLinearGradient(0, -S * 0.02, 0, S * 0.02); hg.addColorStop(0, '#f2f4f7'); hg.addColorStop(0.45, '#b8bec6'); hg.addColorStop(1, '#5d636c');
-  g.fillStyle = hg; g.beginPath(); g.roundRect(-S * 0.062, -S * 0.02, S * 0.078, S * 0.04, S * 0.008); g.fill();
-  g.strokeStyle = '#6b727c'; g.lineWidth = S * 0.002; g.stroke();
-  if (settings.lightOn) { g.shadowColor = col; g.shadowBlur = S * 0.02; }
-  g.fillStyle = col; g.beginPath(); g.roundRect(-S * 0.022, -S * 0.012, S * 0.032, S * 0.024, S * 0.004); g.fill(); g.shadowBlur = 0;
-  g.strokeStyle = '#d9dde3'; g.lineWidth = S * 0.006; g.beginPath(); g.moveTo(-S * 0.048, S * 0.02); g.quadraticCurveTo(-S * 0.052, S * 0.05, -S * 0.08, S * 0.056); g.stroke();
+  g.fillStyle = '#1b1e23'; g.beginPath(); g.arc(rx, ry, S * 0.019, 0, 7); g.fill(); g.strokeStyle = '#4a515b'; g.lineWidth = S * 0.003; g.stroke();
+  g.fillStyle = '#0d0f12'; g.beginPath(); g.arc(rx, ry, S * 0.009, 0, 7); g.fill();
+  const path = () => { g.beginPath(); g.moveTo(p0[0], p0[1]); g.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], m[0], m[1]); g.bezierCurveTo(c3[0], c3[1], c4[0], c4[1], e[0], e[1]); g.lineTo(k[0], k[1]); };
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  // sombra sobre el disco (más difusa y desplazada, como una luz cenital)
+  g.save(); g.translate(S * 0.014, S * 0.022); g.filter = `blur(${Math.max(1, S * 0.006)}px)`; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = lw * 1.5; path(); g.stroke(); g.restore();
+  // tubo de aluminio: varias pasadas para dar volumen y un brillo fino a lo largo
+  g.strokeStyle = '#2a2e34'; g.lineWidth = lw * 1.25; path(); g.stroke();
+  g.strokeStyle = '#7f868f'; g.lineWidth = lw * 1.05; path(); g.stroke();
+  g.strokeStyle = '#b9bfc7'; g.lineWidth = lw * 0.78; path(); g.stroke();
+  g.strokeStyle = '#d9dde2'; g.lineWidth = lw * 0.5; path(); g.stroke();
+  g.save(); g.translate(-nx * lw * 0.18, -ny * lw * 0.18); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = lw * 0.16; path(); g.stroke(); g.restore();
+  g.save(); g.translate(nx * lw * 0.32, ny * lw * 0.32); g.strokeStyle = 'rgba(30,34,40,.55)'; g.lineWidth = lw * 0.14; path(); g.stroke(); g.restore();
+  // abrazadera del elevador (anillo negro a un tercio)
+  { const q = P(0.33, -0.012); g.fillStyle = '#121418'; g.beginPath(); g.ellipse(q[0], q[1], lw * 0.9, lw * 0.55, aa, 0, 7); g.fill(); }
+  // conector de la cápsula (collar plateado)
+  const hd = Math.atan2(k[1] - e[1], k[0] - e[0]);
+  g.save(); g.translate(k[0], k[1]); g.rotate(hd);
+  const cg = g.createLinearGradient(0, -lw, 0, lw); cg.addColorStop(0, '#6d737b'); cg.addColorStop(0.45, '#f3f5f7'); cg.addColorStop(1, '#4e535a');
+  g.fillStyle = cg; g.beginPath(); g.roundRect(-lw * 0.4, -lw * 0.85, lw * 2.1, lw * 1.7, lw * 0.3); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(lw * 0.5, -lw * 0.85, lw * 0.12, lw * 1.7); g.fillRect(lw * 1.05, -lw * 0.85, lw * 0.12, lw * 1.7);
   g.restore();
-  // contrapeso
+  // portacápsula plateado con ángulo de compensación hacia el plato (como el de la foto)
+  const off = -0.42 * (nx * (-uy) + ny * ux > 0 ? 1 : -1), ha = Math.atan2(ty - k[1], tx - k[0]) + off;
+  g.save(); g.translate(tx, ty); g.rotate(ha);
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(-S * 0.058, -S * 0.014, S * 0.074, S * 0.042, S * 0.006); g.fill();
+  const hg = g.createLinearGradient(0, -S * 0.021, 0, S * 0.021); hg.addColorStop(0, '#f6f7f9'); hg.addColorStop(0.4, '#c3c8cf'); hg.addColorStop(1, '#6a7078');
+  g.fillStyle = hg; g.beginPath(); g.moveTo(-S * 0.064, -S * 0.018); g.lineTo(S * 0.012, -S * 0.021); g.quadraticCurveTo(S * 0.02, 0, S * 0.012, S * 0.021); g.lineTo(-S * 0.064, S * 0.018); g.closePath(); g.fill();
+  g.strokeStyle = '#7b828b'; g.lineWidth = S * 0.0016; g.stroke();
+  g.fillStyle = 'rgba(20,22,26,.85)'; [[-0.05, -0.009], [-0.05, 0.009], [-0.03, -0.009], [-0.03, 0.009]].forEach(([x, y]) => { g.beginPath(); g.arc(S * x, S * y, S * 0.0032, 0, 7); g.fill(); });
+  if (settings.lightOn) { g.shadowColor = col; g.shadowBlur = S * 0.018; }
+  g.fillStyle = col; g.beginPath(); g.roundRect(-S * 0.016, -S * 0.011, S * 0.026, S * 0.022, S * 0.004); g.fill(); g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `700 ${Math.max(5, S * 0.0075)}px system-ui`; g.textAlign = 'center'; g.fillText('ZAHU', -S * 0.04, S * 0.004);
+  // alza de dedo
+  g.strokeStyle = '#e3e6ea'; g.lineWidth = S * 0.005; g.beginPath(); g.moveTo(-S * 0.045, S * 0.019); g.quadraticCurveTo(-S * 0.05, S * 0.048, -S * 0.078, S * 0.052); g.stroke();
+  g.restore();
+  // contrapeso y pivote
   const bx = px - ux * S * 0.08, by = py - uy * S * 0.08;
   g.strokeStyle = '#9aa0a8'; g.lineWidth = S * 0.01; g.beginPath(); g.moveTo(px, py); g.lineTo(bx, by); g.stroke();
   g.save(); g.translate(bx, by); g.rotate(aa);
-  const wg = g.createLinearGradient(0, -S * 0.034, 0, S * 0.034); wg.addColorStop(0, '#6b7078'); wg.addColorStop(0.45, '#eef0f3'); wg.addColorStop(1, '#4b5058');
+  const wg = g.createLinearGradient(0, -S * 0.034, 0, S * 0.034); wg.addColorStop(0, '#5d6269'); wg.addColorStop(0.45, '#f0f2f4'); wg.addColorStop(1, '#41464d');
   g.fillStyle = wg; g.beginPath(); g.roundRect(-S * 0.036, -S * 0.034, S * 0.05, S * 0.068, S * 0.01); g.fill();
   g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 6; i++) g.fillRect(-S * 0.032 + i * S * 0.008, -S * 0.034, S * 0.002, S * 0.068);
+  g.fillStyle = '#141619'; g.fillRect(S * 0.014, -S * 0.026, S * 0.006, S * 0.052);
   g.restore();
-  // pivote
-  g.fillStyle = '#181b20'; g.beginPath(); g.arc(px, py, S * 0.058, 0, 7); g.fill();
-  g.strokeStyle = '#3d434c'; g.lineWidth = S * 0.005; g.stroke();
-  const pg = g.createRadialGradient(px - S * 0.008, py - S * 0.008, 0, px, py, S * 0.032); pg.addColorStop(0, '#f2f4f6'); pg.addColorStop(1, '#7c838d');
+  g.fillStyle = '#16181c'; g.beginPath(); g.arc(px, py, S * 0.056, 0, 7); g.fill();
+  g.strokeStyle = '#3d434c'; g.lineWidth = S * 0.004; g.stroke();
+  const pg = g.createRadialGradient(px - S * 0.01, py - S * 0.01, 0, px, py, S * 0.034); pg.addColorStop(0, '#fbfcfd'); pg.addColorStop(0.6, '#a9afb7'); pg.addColorStop(1, '#5f6670');
   g.fillStyle = pg; g.beginPath(); g.arc(px, py, S * 0.03, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = S * 0.0015; for (let r = 0.012; r < 0.03; r += 0.006) { g.beginPath(); g.arc(px, py, S * r, 0, 7); g.stroke(); }
   g.fillStyle = settings.lightOn ? col : '#333'; g.beginPath(); g.arc(px, py, S * 0.007, 0, 7); g.fill();
+  g.restore();
 }
 function trunc(g, s, w) { if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
 function drawWave(d) {
@@ -2720,7 +2762,7 @@ async function aiSeparate(d) {
   const job = 'sep' + uid(); aiJobs[job] = d; const tok = d.loadToken;
   d.status('Preparando separación con IA… (la primera vez descarga el modelo)');
   try {
-    const stems = await host.aiSeparate(d.track.path, settings.py, job, { model: settings.aiModel || 'htdemucs_6s', clean: settings.aiClean !== false, strength: 0.6 });
+    const stems = await host.aiSeparate(d.track.path, settings.py, job, aiOpts());
     if (tok !== d.loadToken) return;
     d.track.stems = stems; await d.useStems(stems); d.status('✂ Pistas separadas con IA' + (settings.aiClean !== false ? ' y limpiadas' : '') + ': voz, coros, batería, bajo e instrumentos.'); d.updTitle();
   } catch (e) { d.status(''); toast('Separación IA fallida: ' + shortErr(e), 7000); }
@@ -4454,7 +4496,7 @@ function initStemX() {
 function syncStemX(force) {
   ['A', 'B'].forEach((id, i) => {
     const d = decks[i], col = $(`.sxcol[data-d="${id}"]`); if (!col) return;
-    STEMS.forEach(([k]) => { const kn = SX.knobs[id][k]; if (kn && (force || Math.round(kn.get()) !== Math.round(d.stemVals[k]))) kn.set(d.stemVals[k], true); const el = col.querySelector(`[data-sx="${k}"]`); el.classList.toggle('na', AI_ONLY.includes(k) && !(d.stems && d.stems.g[k])); });
+    STEMS.forEach(([k]) => { const kn = SX.knobs[id][k]; if (kn && (force || Math.round(kn.get()) !== Math.round(d.stemVals[k]))) kn.set(d.stemVals[k], true); const el = col.querySelector(`[data-sx="${k}"]`); el.classList.toggle('na', AI_ONLY.includes(k) && !(d.stems && d.stems.g[k]) && !(d.track && d.track.stems && d.track.stems[k === 'guitarra' ? 'guitar' : 'piano'])); });
     col.querySelector('.sxt').textContent = d.track ? label(d.track) : 'Plato vacío';
     const m = col.querySelector('.sxmode'), ai = !!d.stems; m.textContent = ai ? 'IA ✓ (7 pistas)' : 'Tiempo real'; m.classList.toggle('ai', ai);
     col.querySelector('.sxai').classList.toggle('on', ai);
@@ -4511,6 +4553,7 @@ function rpMenu(e) {
 }
 
 function initV17() {
+  setTimeout(initV18, 0);
   if (!settings.v17) { settings.v17 = true; if (!settings.vfit || settings.vfit === 'auto' || settings.vfit === 'cover') settings.vfit = 'fill'; saveSettings(); }
   const fs = $('#fitSel'); if (fs) fs.value = settings.vfit;
   $('#amDeck').onchange = e => { settings.amDeck = e.target.value; saveSettings(); applyAmDeck(); if (AM.on) { const on = AM.on; setAuto(false); if (on) setAuto(true); } toast(e.target.value === 'both' ? 'AutoMix en los dos platos (A ↔ B).' : `AutoMix siempre en el plato ${e.target.value}; el otro queda libre.`, 3000); };
@@ -4523,4 +4566,35 @@ function initV17() {
   $('#btnWork').onclick = () => { settings.work = !settings.work; saveSettings(); applyRP(); toast(settings.work ? 'Modo trabajo: solo lo esencial. Vuelve a pulsar ▣ para verlo todo.' : 'Se ve todo otra vez.', 2500); };
   applyRP();
   if (!$('#dlgStemX')._drag) makeDraggable($('#dlgStemX'));
+}
+
+/* =====================================================================
+   v1.8 · separación con IA en segundo plano y de más calidad
+   ===================================================================== */
+const aiOpts = () => ({ model: settings.aiModel || 'htdemucs_6s', clean: settings.aiClean !== false, strength: 0.6, shifts: settings.aiQ === 'normal' ? 1 : 2, overlap: settings.aiQ === 'normal' ? 0.25 : 0.5 });
+const AIQ = { busy: false, q: [], fail: 0 };
+function aiAutoQueue(t) {
+  if ((settings.aiAuto || 'load') !== 'load' || !host || !host.aiSeparate || !t || !t.path || t.stems || AIQ.fail >= 2) return;
+  if (AIQ.q.includes(t) || AIQ.cur === t) return; AIQ.q.push(t); setTimeout(aiAutoRun, 1500);
+}
+async function aiAutoRun() {
+  if (AIQ.busy) return; const t = AIQ.q.shift(); if (!t) return;
+  if (t.stems || !decks.some(d => d.track === t) && !(ghost && ghost.track === t)) return aiAutoRun();
+  AIQ.busy = true; AIQ.cur = t; const job = 'bg' + uid();
+  try {
+    t.stems = await host.aiSeparate(t.path, settings.py, job, aiOpts()); AIQ.fail = 0;
+    decks.forEach(d => { if (d.track !== t || d.stems) return; d.updStemAvail(); d.updTitle();
+      if (Object.values(d.stemVals).some(x => x !== 100)) d.applyStems();
+      else if (!d.playing) d.useStems(t.stems).then(() => { d.updTitle(); d.updStemAvail(); }).catch(() => { });
+      d.status('✂ Pistas IA listas para esta canción (guitarra y piano incluidos).'); setTimeout(() => d.status(''), 4000); });
+  } catch (e) { AIQ.fail++; if (AIQ.fail >= 2) toast('La separación automática con IA no funciona en este equipo (revisa Ajustes → IA). Se sigue usando el separador en tiempo real.', 7000); }
+  AIQ.busy = false; AIQ.cur = null; setTimeout(aiAutoRun, 500);
+}
+function initV18() {
+  const a = $('#setAiAuto'), q = $('#setAiQ');
+  if (a) { a.value = settings.aiAuto || 'load'; a.onchange = () => { settings.aiAuto = a.value; AIQ.fail = 0; saveSettings(); decks.forEach(d => d.track && aiAutoQueue(d.track)); }; }
+  if (q) { q.value = settings.aiQ || 'max'; q.onchange = () => { settings.aiQ = q.value; saveSettings(); }; }
+  // cada vez que un plato carga una canción, se encola su separación
+  const _load = Deck.prototype.load;
+  Deck.prototype.load = async function (t, opts) { const r = await _load.call(this, t, opts); if (r !== false && this.track && !this.isGhost) aiAutoQueue(this.track); return r; };
 }
