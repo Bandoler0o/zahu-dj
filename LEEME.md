@@ -2,6 +2,27 @@
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
+## Novedades de la 1.8
+
+**Platos**
+- **Brazo nuevo en forma de «S»,** como el de la foto del PLX:
+  - recto al salir del pivote y doblado hacia el plato en el centro;
+  - collar plateado, anillo del elevador y portacápsula plateado con su ángulo;
+  - contrapeso con detalle y sombra difusa sobre el disco.
+  - Se aplica a todos los estilos de plato.
+- **Vinilo más real:** surcos más finos con relieve, zonas lisas entre canciones y bordes de entrada y salida.
+- **Brillo del vinilo:** en abanico, como un foco sobre el disco, con una irisación muy leve.
+
+**Ondas**
+- Las **ondas de arriba** ahora se dibujan en **3 bandas**, como en los programas profesionales: graves en azul, medios en ámbar y agudos en blanco. Tienen relieve y marcan los picos.
+
+**Separación con IA**
+- **En segundo plano:** al cargar una canción, la IA la separa sola, con prioridad baja para no quitarle CPU a la música.
+  - Al terminar, las 7 pistas quedan disponibles, guitarra y piano incluidos.
+  - Si ya estabas usando el separador, cambia solo a las pistas de la IA.
+  - Se guardan en disco, así que la segunda vez la canción está lista al momento.
+- **Calidad máxima por defecto:** 2 pasadas y más solapamiento. La separación es más limpia, pero tarda el doble. Se puede cambiar a «Normal» en Ajustes → IA, donde también se desactiva la separación automática.
+
 ## Novedades de la 1.7
 
 **AutoMix**

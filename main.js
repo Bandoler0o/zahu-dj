@@ -118,6 +118,8 @@ function runPy(cmd, args, job, onLine) {
       pr = spawn(expandHome(cmd), args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
     } catch (e) { reject(e); return; }
     if (job) jobs.set(job, pr);
+    // los trabajos en segundo plano (bg…) van con prioridad baja para no quitarle CPU a la música
+    if (job && /^bg/.test(job)) { try { os.setPriority(pr.pid, 15); } catch { } }
     let log = '';
     const onData = d => {
       const s = d.toString();
@@ -193,7 +195,7 @@ function setupIpc() {
       e.sender.send('ai-progress', { job, pct: 0, msg: 'Cargando modelo de separación' + (model === 'htdemucs_ft' ? ' de alta calidad (la primera vez lo descarga)…' : '…') });
       // htdemucs_ft hace 4 pasadas (una por pista); se muestra el avance total
       let pass = 0, last = 0;
-      await runPy(py, ['-m', 'demucs', '-n', model, '--shifts', String(opts.shifts || 1), '--overlap', '0.25', '-o', out, file], job, l => {
+      await runPy(py, ['-m', 'demucs', '-n', model, '--shifts', String(opts.shifts || 1), '--overlap', String(Math.min(0.9, Math.max(0.1, Number(opts.overlap) || 0.25))), '-o', out, file], job, l => {
         const m = /(\d{1,3})%\|/.exec(l);
         if (m) {
           const v = Number(m[1]); if (v < last) pass++; last = v;
