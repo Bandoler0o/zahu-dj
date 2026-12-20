@@ -2,6 +2,32 @@
 
 Aplicación de escritorio para mezclar música y vídeo con dos platos (A y B), automix, karaoke y separación de pistas. Funciona en local con tus carpetas, en Windows y en Mac.
 
+## Novedades de la 1.7
+
+**AutoMix**
+- **AutoMix en un solo plato.** En la barra del AutoMix eliges «A ↔ B», «Solo plato A» o «Solo plato B».
+  - Con un solo plato, la siguiente canción se prepara por dentro y entra con su fundido en ese mismo plato. El otro plato queda libre para ti.
+  - El plato del AutoMix se marca con un borde y la etiqueta AUTOMIX.
+  - El doble clic y «Siguiente» también van a ese plato.
+- **Fundido nuevo «Sincronizado al bombo»:** iguala el BPM, hace entrar la canción justo en un golpe y la mantiene cuadrada durante el fundido. A mitad, cambia los graves.
+- **Tempo original:** tras la mezcla, la canción vuelve poco a poco a su velocidad.
+- **Inicio de cada canción:** «Sin silencios» o «Desde el inicio», sin quitar nada.
+
+**Vídeo**
+- **El vídeo del otro plato ya no asoma por detrás:** solo se ve el que suena, y los dos solo durante el fundido.
+- **Nuevo ajuste «Completo con fondo»** (por defecto): el vídeo se ve entero, sin cortar textos ni subtítulos, y los lados se rellenan con el mismo vídeo desenfocado.
+
+**Separador de pistas**
+- **Botón PISTAS arriba:** abre y cierra una ventana con una perilla de 0 a 100 % por pista y plato: voz, coros, batería, guitarra, bajo, piano y otros.
+- Botones rápidos: Karaoke, Acapella, Sin batería, Solo ritmo, Todo e ✂ IA.
+- **Batería en tiempo real:** el separador sin IA ya separa también la batería. En las pruebas, quita el bombo unos 15 dB y conserva la voz.
+- Guitarra y piano por separado siguen necesitando la IA.
+
+**Lista y biblioteca**
+- **Preescucha:** un clic en una canción de la biblioteca o de la lista abre una barra con ▶/❚❚ y su onda. Tocando la onda saltas a ese punto.
+- **⚙ en las pestañas de la lista:** eliges qué se ve (Sampler, Historial, tipo de fundido, duración, BPM, etc.). Tiene «Vista mínima» y «Verlo todo».
+- **▣ Trabajo** (arriba): deja solo lo esencial a la vista. Vuelve a pulsarlo para verlo todo.
+
 ## Novedades de la 1.6.2 (menos CPU)
 - Nuevo ajuste **Rendimiento de la interfaz**, en Ajustes → Sistema:
   - **Equilibrado** (por defecto): 30 imágenes por segundo;
