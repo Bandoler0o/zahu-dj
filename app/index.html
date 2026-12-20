@@ -19,10 +19,12 @@
   <button id="btnDesign" title="Modo diseño: ajusta con el ratón el tamaño de platos, ondas y escenario, y guarda">✎ Diseño</button>
   <div id="mixPrev" title="Próxima mezcla del automix">
     <canvas id="mixCanvas" title="Próxima mezcla: arrastra arriba para mover dónde sale la canción actual y abajo dónde entra la siguiente"></canvas>
-    <div class="mixside"><div id="mixInfo"></div><div class="mixctl"><select id="mixType" title="Tipo de fusión de esta mezcla"><option value="">Como el automix</option><option value="fade">Fundido</option><option value="filter">Filtro</option><option value="bass">Cambio de graves</option><option value="echo">Eco de salida</option><option value="dip">Bajar y subir</option><option value="cut">Corte seco</option></select><input type="range" id="mixDur" min="1" max="30" step="0.5" title="Duración de esta fusión"><span id="mixDurV"></span></div></div>
+    <div class="mixside"><div id="mixInfo"></div><div class="mixctl"><select id="mixType" title="Tipo de fusión de esta mezcla"><option value="">Como el automix</option><option value="fade">Fundido</option><option value="filter">Filtro</option><option value="bass">Cambio de graves</option><option value="echo">Eco de salida</option><option value="dip">Bajar y subir</option><option value="cut">Corte seco</option><option value="beat">Sincronizado al bombo</option></select><input type="range" id="mixDur" min="1" max="30" step="0.5" title="Duración de esta fusión"><span id="mixDurV"></span></div></div>
   </div>
   <div class="sp"></div>
   <div id="outName" title="Salida de audio (cámbiala en Ajustes)">🔊 Salida: predeterminada</div>
+  <button id="btnStemX" class="stemx" title="Separador de pistas: voz, coros, batería, guitarra, bajo, piano y otros"><svg viewBox="0 0 24 16" width="22" height="15"><rect x="1" y="5" width="2.4" height="6" rx="1.2" fill="#ff5a6a"/><rect x="5" y="2" width="2.4" height="12" rx="1.2" fill="#ffb21e"/><rect x="9" y="4" width="2.4" height="8" rx="1.2" fill="#35d07f"/><rect x="13" y="1" width="2.4" height="14" rx="1.2" fill="#2f9bff"/><rect x="17" y="3" width="2.4" height="10" rx="1.2" fill="#b06bff"/><rect x="21" y="6" width="2.4" height="4" rx="1.2" fill="#e8e8e8"/></svg><span class="lbl"> PISTAS</span></button>
+  <button id="btnWork" title="Modo trabajo: deja solo lo esencial a la vista (vuelve a pulsar para verlo todo)">▣<span class="lbl"> Trabajo</span></button>
   <button id="btnSkin" title="Cambiar entre la interfaz moderna y la clásica (giradiscos y mesa de mezclas)">🎛 Clásica</button>
   <button id="btnSess" title="Guardar o abrir sesiones (listas, platos, mezclador y ajustes)">💾 Sesión</button>
   <button id="btnRec" class="rec" title="Grabar la mezcla">● REC</button>
@@ -40,7 +42,7 @@
     <div class="sbar">
       <span class="stitle" id="nowTitle">ZAHU DJ</span>
       <select id="keySel" title="Tono: libre, igual al otro plato o todas las canciones en el mismo tono"></select>
-      <select id="fitSel" title="Cómo se ajusta el vídeo a la pantalla"><option value="auto">⛶ Ajuste automático</option><option value="cover">⛶ Rellenar pantalla</option><option value="contain">▭ Vídeo completo</option></select>
+      <select id="fitSel" title="Cómo se ajusta el vídeo a la pantalla"><option value="fill">▣ Completo con fondo (no corta textos)</option><option value="auto">⛶ Ajuste automático</option><option value="cover">⛶ Rellenar pantalla</option><option value="contain">▭ Vídeo completo</option></select>
       <label class="chk" title="Mostrar letras tipo karaoke"><input type="checkbox" id="lyrOn"> <span class="lbl">Karaoke</span>🎤</label>
       <button id="btnMsg" title="Escribir un texto y mostrarlo en pantalla">💬<span class="lbl"> Texto</span></button>
       <button id="btnMixFold" title="Mostrar u ocultar el mezclador para ver el vídeo más grande">🎚</button>
@@ -120,6 +122,7 @@
       <span id="libCount"></span>
     </div>
     <div class="lhead"></div>
+    <div id="pvBar" class="pvbar hidden"><button id="pvPlay" title="Escuchar / pausa">▶</button><canvas id="pvWave" title="Toca para saltar a ese punto"></canvas><div class="pvinfo"><b id="pvTitle">—</b><span id="pvTime">0:00</span></div><button id="pvClose" title="Cerrar">✕</button></div>
     <div id="rows"><div class="empty">Pulsa <b>＋ Carpeta</b> para añadir tu música y vídeos, o arrastra archivos aquí.</div></div>
   </section>
 
@@ -128,6 +131,7 @@
       <button data-tab="pl" class="on">Lista / Automix</button>
       <button data-tab="smp">Sampler</button>
       <button data-tab="hist">Historial</button>
+      <button id="rpCfg" class="rpcfg" title="Elegir qué se ve en este panel">⚙</button>
     </div>
     <div class="tab on" id="tab-pl">
       <div class="plbar">
@@ -147,10 +151,14 @@
           <option value="echo">Eco de salida</option>
           <option value="dip">Bajar y subir</option>
           <option value="cut">Corte seco</option>
+          <option value="beat">Sincronizado al bombo</option>
         </select>
+        <select id="amDeck" title="En qué plato suena el AutoMix: en los dos (A ↔ B) o siempre en uno, dejando el otro libre"><option value="both">A ↔ B</option><option value="A">Solo plato A</option><option value="B">Solo plato B</option></select>
+        <select id="amStart" title="Cómo empieza y acaba cada canción"><option value="trim">Sin silencios</option><option value="full">Desde el inicio</option></select>
         <input type="range" id="amDur" min="1" max="20" step="0.5" title="Duración de la transición">
         <span id="amDurV">8 s</span>
         <label class="chk" title="Iguala el BPM de la canción entrante"><input type="checkbox" id="amMatch"> BPM</label>
+        <label class="chk" title="Después de la mezcla, la canción vuelve poco a poco a su velocidad original"><input type="checkbox" id="amBack"> Tempo original</label>
       </div>
       <div class="pltr">
         <button id="plPrev" title="Anterior">⏮</button>
@@ -369,6 +377,11 @@
   </div>
   <div id="sqCount" class="dim">—</div>
   <div class="dlgfoot"><button id="sqSel" class="primary">Seleccionar</button><button id="sqAdd">＋ Añadir a la lista actual</button><button id="sqNew">Crear lista nueva con ellas</button><button id="sqAna">⚡ Analizarlas</button><button id="sqReset">Limpiar</button><span class="sp"></span><button id="sqClose">Cerrar</button></div>
+</dialog>
+<dialog id="dlgStemX" class="stemxdlg">
+  <h2>Separador de pistas <small class="dim">— arrastra aquí para mover</small><button class="x" id="sxClose" title="Cerrar">✕</button></h2>
+  <div class="sxcols"><div class="sxcol" data-d="A"></div><div class="sxcol" data-d="B"></div></div>
+  <p class="dim sxnote">Tiempo real: voz, coros, batería, bajo y otros al instante. Guitarra y piano por separado (y la mejor calidad) con ✂ IA.</p>
 </dialog>
 <dialog id="dlgStart">
   <h2>🎛 ZAHU DJ — ¿Cómo quieres empezar?</h2>

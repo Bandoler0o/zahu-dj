@@ -798,3 +798,51 @@ body.themed #top,body.themed #center,body.themed #lib,body.themed #pl{background
 /* texto del vídeo */
 #dlgMsg .msggrid{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.skin-classic .chf .vdb{font-size:9px;min-width:0;line-height:1}
+/* =====================================================================
+   v1.7
+   ===================================================================== */
+.rp-hide{display:none!important}
+.rpcfg{margin-left:auto;padding:2px 8px!important;opacity:.7}
+.rpcfg:hover{opacity:1}
+#menu label.mi{display:flex;gap:6px;align-items:center;cursor:pointer}
+/* modo trabajo: solo lo esencial */
+body.work #outName,body.work #btnSess,body.work #btnSkin,body.work #cpuM,body.work #btnDesign,body.work #ovw .ovl,body.work #ovw [data-z]{display:none!important}
+#btnWork.on{border-color:var(--gold);color:#fff;background:rgba(255,178,30,.16)}
+/* AutoMix en un solo plato: el plato elegido se resalta */
+body.am-solo-A .deck-A,body.am-solo-B .deck-B{box-shadow:0 0 0 2px rgba(255,178,30,.75),0 0 22px rgba(255,178,30,.18)}
+body.am-solo-A .deck-A::before,body.am-solo-B .deck-B::before{content:'AUTOMIX';position:absolute;top:4px;right:8px;z-index:5;font:800 9px/1 system-ui;letter-spacing:.12em;color:#1a1204;background:#ffb21e;padding:3px 6px;border-radius:3px}
+.deck{position:relative}
+#amDeck,#amStart{max-width:118px}
+/* vídeo: el plato invisible del AutoMix */
+#screenWrap>video.ghost{z-index:1}
+/* separador de pistas */
+.stemx{display:inline-flex;align-items:center;gap:4px}
+.stemx.open{border-color:var(--gold);background:rgba(255,178,30,.14)}
+dialog.stemxdlg{width:min(980px,96vw);max-width:96vw;padding:12px 14px}
+dialog.stemxdlg h2{display:flex;align-items:center;gap:8px}
+dialog.stemxdlg h2 .x{margin-left:auto}
+.sxcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sxcol{background:var(--p2);border:1px solid var(--bd);border-radius:8px;padding:8px}
+.sxh{display:flex;gap:8px;align-items:baseline;margin-bottom:6px;min-width:0}
+.sxid{font:900 18px/1 system-ui}
+.sxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx)}
+.sxmode{font:700 10px/1 system-ui;padding:3px 6px;border-radius:3px;background:#2a313b;color:#c9d1dc}
+.sxmode.ai{background:#35d07f;color:#04150c}
+.sxk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.sxk .knob{width:100%}
+.sxk .knob.na{opacity:.35;filter:grayscale(1)}
+.sxq{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.sxq button{font-size:11px;padding:4px 7px}
+.sxq .sxai.on{background:#35d07f;color:#04150c}
+.sxnote{margin:8px 0 0}
+/* barra de preescucha */
+.pvbar{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--bd);background:var(--p2)}
+.pvbar.hidden{display:none}
+.pvbar canvas{flex:1;height:34px;min-width:60px;cursor:pointer;background:#0b0e12;border-radius:4px}
+.pvinfo{display:flex;flex-direction:column;min-width:0;max-width:38%}
+.pvinfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.pvinfo span{font:11px var(--mono);color:var(--dim)}
+#pvPlay{min-width:34px;font-size:14px}
+.ambar{flex-wrap:wrap;row-gap:4px}
+.ambar #amType{min-width:110px}
+.ambar #amDur{flex:1;min-width:70px}
